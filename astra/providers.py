@@ -9,27 +9,28 @@ from urllib.parse import urlsplit
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
-KEYS = {
-    "openrouter": "OPENROUTER_API_KEY",
-    "anthropic": "ANTHROPIC_API_KEY",
-    "lmstudio": "LM_API_TOKEN",
-    "openai_compatible": "ASTRA_API_KEY",
-}
-REMOTE = {
-    "openrouter": "https://openrouter.ai/api/v1",
-    "anthropic": "https://api.anthropic.com/v1",
-}
+from .profiles import LOCAL, PROVIDERS, REMOTE, read_profiles, vault
+from .usage import measure
+
 MAX_ANSWER = 512000
 
 
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
-    provider: Literal["openai_compatible", "lmstudio", "openrouter", "anthropic"] = (
-        "openai_compatible"
-    )
+    provider: Literal[
+        "openai_compatible",
+        "lmstudio",
+        "openrouter",
+        "anthropic",
+        "llamacpp",
+        "ollama",
+        "openai",
+        "mistral",
+    ] = "openai_compatible"
     base_url: str
     model: str
     api_key: SecretStr = SecretStr("")
+    credential: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
     caveman: bool = True
     attempts: int = Field(default=3, ge=1, le=5)
     max_tokens: int | None = Field(default=None, ge=256, le=128000)
@@ -44,27 +45,11 @@ class Config(BaseModel):
 
     @classmethod
     def load(cls, path: Path):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
-        except OSError:
-            raise ValueError(f"Fichier inaccessible : {path}") from None
-        except json.JSONDecodeError as exc:
-            raise ValueError(
-                f"JSON incorrect dans config.json, ligne {exc.lineno}, colonne {exc.colno}."
-            ) from None
-        except (UnicodeError, RecursionError):
-            raise ValueError(
-                "Vérifiez le format JSON et l’encodage UTF-8 de config.json."
-            ) from None
-        if not isinstance(data, dict):
-            raise ValueError("config.json doit contenir un objet JSON.")
-        for alias, field in (("modele", "model"), ("cle_api", "api_key")):
-            if alias in data:
-                if field in data:
-                    raise ValueError(
-                        f"Gardez uniquement {field} ou {alias} dans config.json."
-                    )
-                data[field] = data.pop(alias)
+        active, profiles = read_profiles(path)
+        return cls.parse_profile(profiles[active])
+
+    @classmethod
+    def parse_profile(cls, data, *, resolve=True, listing=False):
         try:
             cfg = cls.model_validate(data)
         except ValidationError as exc:
@@ -99,13 +84,23 @@ class Config(BaseModel):
             raise ValueError(
                 f"Adresse base_url incorrecte pour {cfg.provider}."
             ) from None
-        if cfg.provider == "lmstudio" and not local:
-            raise ValueError("LM Studio nécessite une adresse locale.")
-        if not cfg.model:
+        if cfg.provider in LOCAL and not local:
+            raise ValueError(
+                f"{PROVIDERS[cfg.provider][0]} nécessite une adresse locale."
+            )
+        if not resolve:
+            return cfg
+        if listing and cfg.provider == "openrouter":
+            # Le catalogue public ne nécessite aucune clé.
+            cfg.api_key = SecretStr("")
+            return cfg
+        if not cfg.model and not listing:
             raise ValueError("Indiquez model ou modele dans config.json.")
-        var = KEYS[cfg.provider]
+        var = PROVIDERS[cfg.provider][2]
+        if cfg.credential and not cfg.api_key.get_secret_value():
+            cfg.api_key = SecretStr(vault(cfg.model_dump()))
         if not cfg.api_key.get_secret_value().strip() and (
-            not local or cfg.provider == "lmstudio"
+            not local or cfg.provider in LOCAL
         ):
             cfg.api_key = SecretStr(os.getenv(var, ""))
         cfg.api_key = SecretStr(cfg.api_key.get_secret_value().strip())
@@ -129,7 +124,7 @@ def check_finish(reason):
         raise ProviderError("Le fournisseur a interrompu ou refusé la génération.")
 
 
-def claude_stream(response):
+def claude_stream(response, usage):
     """Assembler uniquement les blocs texte publics et exiger la fin explicite du flux."""
     pieces = []
     size = 0
@@ -138,6 +133,10 @@ def claude_stream(response):
             continue
         event = json.loads(line[5:])
         kind = event["type"]
+        if kind == "message_start":
+            usage.update(event["message"].get("usage") or {})
+        if kind == "message_delta":
+            usage.update(event.get("usage") or {})
         if kind == "error":
             raise ProviderError("Erreur signalée pendant la réponse de Claude.")
         if kind == "message_stop":
@@ -185,15 +184,28 @@ def probe(cfg: Config) -> str:
 
 
 def _request(cfg: Config, messages: list[dict], *, probe_mode=False) -> tuple[str, str]:
+    with measure(cfg, "Test" if probe_mode else "Génération") as usage:
+        return _send(cfg, messages, probe_mode, usage)
+
+
+def headers_for(cfg):
     headers = {}
     if token := cfg.api_key.get_secret_value():
         headers["Authorization"] = "Bearer " + token
+    if cfg.provider == "anthropic":
+        headers["anthropic-version"] = "2026-10-21"
+    return headers
+
+
+def _send(cfg, messages, probe_mode, usage):
+    headers = headers_for(cfg)
     payload = {"model": cfg.model, "messages": messages, "stream": False}
+    if cfg.provider == "openrouter":
+        payload["usage"] = {"include": True}
     if cfg.max_tokens:
         payload["max_tokens"] = cfg.max_tokens
     native = cfg.provider == "anthropic"
     if native:
-        headers["anthropic-version"] = "2026-10-21"
         payload.update(
             system="\n".join(m["content"] for m in messages if m["role"] == "system"),
             messages=[m for m in messages if m["role"] != "system"],
@@ -218,7 +230,7 @@ def _request(cfg: Config, messages: list[dict], *, probe_mode=False) -> tuple[st
                     "POST", cfg.endpoint, headers=headers, json=payload
                 ) as response:
                     response.raise_for_status()
-                    text = claude_stream(response)
+                    text = claude_stream(response, usage)
             else:
                 response = client.post(cfg.endpoint, headers=headers, json=payload)
                 response.raise_for_status()
@@ -228,6 +240,8 @@ def _request(cfg: Config, messages: list[dict], *, probe_mode=False) -> tuple[st
                     if type(code) is int:
                         raise ProviderError(f"Erreur API {code} · {problem(code)}")
                     raise ProviderError("Le fournisseur a signalé une erreur.")
+                if isinstance(result.get("usage"), dict):
+                    usage.update(result["usage"])
                 choice = result["choices"][0]
                 if probe_mode and choice.get("finish_reason") == "length":
                     raise ProviderError(
@@ -260,3 +274,62 @@ def _request(cfg: Config, messages: list[dict], *, probe_mode=False) -> tuple[st
         AttributeError,
     ) as exc:
         raise ProviderError(f"Réponse de {cfg.provider} vide ou incompatible.") from exc
+
+
+def discover(cfg):
+    """Lire les métadonnées annoncées sans envoyer de demande de génération."""
+    with measure(cfg, "Catalogue"):
+        models = {}
+        try:
+            with httpx.Client(
+                timeout=min(20, cfg.timeout_seconds),
+                trust_env=False,
+                follow_redirects=False,
+            ) as client:
+                params = {}
+                for _ in range(10):
+                    response = client.get(
+                        cfg.base_url + "/models",
+                        headers=headers_for(cfg),
+                        params=params,
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+                    for item in payload["data"]:
+                        name = item["id"]
+                        if not isinstance(name, str) or not name.strip():
+                            continue
+                        context = next(
+                            (
+                                item[k]
+                                for k in (
+                                    "context_length",
+                                    "max_context_length",
+                                    "max_input_tokens",
+                                    "n_ctx",
+                                )
+                                if type(item.get(k)) is int
+                            ),
+                            None,
+                        )
+                        price = item.get("pricing") or {}
+                        free = name.endswith(":free") or all(
+                            str(price.get(k)) in ("0", "0.0")
+                            for k in ("prompt", "completion")
+                        )
+                        models[name] = (context, free)
+                    if cfg.provider != "anthropic" or not payload.get("has_more"):
+                        break
+                    params = {"after_id": payload["last_id"]}
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
+            raise ProviderError(f"HTTP {code} · {problem(code)}") from None
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+            raise ProviderError(
+                "Catalogue indisponible. Saisissez l’identifiant du modèle manuellement."
+            ) from None
+        if not models:
+            raise ProviderError(
+                "Aucun modèle annoncé. Vérifiez le serveur ou saisissez un identifiant."
+            )
+        return dict(sorted(models.items()))

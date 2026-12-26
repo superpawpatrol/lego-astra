@@ -10,6 +10,7 @@ from .providers import Config, ProviderError, complete
 from .stock import Stock, check_stock
 from .studio import ROOT, catalogue
 from .tower import lighthouse
+from .usage import mark_correction
 
 SYSTEM = """Tu es le concepteur LEGO de l'atelier Astra. Réponds uniquement en JSON valide, sans Markdown.
 Pour une construction, renvoie le modèle entier, même après modification. Syntaxe stricte :
@@ -91,7 +92,11 @@ Sur le dernier lot, mets "more":false et résume la construction entière dans m
                     progress(
                         f"Lot {batch + 1}/{cfg.max_batches} · {len(accepted)} étapes proposées"
                     )
-                answer = complete(cfg, base + retry + continuation)
+                try:
+                    answer = complete(cfg, base + retry + continuation)
+                finally:
+                    if i and not batch:
+                        mark_correction()
                 obj = json.loads(answer)
                 more = obj.pop("more", False) if isinstance(obj, dict) else False
                 if type(more) is not bool:

@@ -7,7 +7,6 @@ import tempfile
 from collections import Counter
 from html import escape
 from pathlib import Path
-from time import monotonic
 
 from PySide6.QtCore import QEvent, QSize, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
@@ -42,9 +41,12 @@ from . import __version__
 from .assistant import design
 from .export import is_large, legend
 from .import_dialog import ImportDialog
-from .providers import Config, ProviderError, probe
+from .profiles import PROVIDERS, read_profiles
+from .providers import Config
+from .settings import ConnectionTest, Journal, Settings
 from .stock import add, key, read_stock, write_stock
 from .studio import ROOT, api
+from .usage import record, session, summary
 
 EXAMPLE = ROOT / "examples" / "maison.csv"
 PROMPT = "Construis une petite maison."
@@ -103,6 +105,7 @@ class Worker(QThread):
     def __init__(self, *args):
         super().__init__()
         self.args = args
+        self.entries = []
         self.result = None
         self.error = None
 
@@ -115,29 +118,10 @@ class Worker(QThread):
 
     def run(self):
         try:
-            self.result = design(*self.args, progress=self.report)
+            with session(self.entries):
+                self.result = design(*self.args, progress=self.report)
         except Exception as exc:  # noqa: BLE001 — frontière du fil Qt
             self.error = str(exc)[:1100] or type(exc).__name__
-
-
-class ConnectionTest(QThread):
-    """Le test ne reçoit ni inventaire, ni historique, ni demande en cours."""
-
-    def __init__(self, cfg):
-        super().__init__()
-        self.cfg = cfg
-        self.error = ""
-        self.model = cfg.model
-
-    def run(self):
-        started = monotonic()
-        try:
-            self.model = probe(self.cfg)
-        except ProviderError as exc:
-            self.error = str(exc)
-        except Exception:  # noqa: BLE001 — aucun contenu brut du fournisseur dans le dialogue
-            self.error = "Test interrompu par une erreur inattendue."
-        self.elapsed = monotonic() - started
 
 
 class Window(QMainWindow):
@@ -170,12 +154,14 @@ class Window(QMainWindow):
         self.test_button.setToolTip(
             "Envoie un court message au modèle configuré, sans votre set ni la conversation. Cet appel peut être facturé."
         )
+        self.logs = button("Activité IA", self.open_journal)
         self.settings = button("Configuration IA", self.configure)
         bar = row(
             mark,
             label("ASTRA", "brand"),
             label("   /   Atelier de construction", "product"),
             None,
+            self.logs,
             self.test_button,
             self.settings,
         )
@@ -295,15 +281,26 @@ class Window(QMainWindow):
         )
         self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
 
+    def profile_hint(self):
+        if self.mode.currentIndex() == 0:
+            self.note.setText("Aucun appel à une API.")
+            return
+        try:
+            active, profiles = read_profiles(ROOT / "config.json")
+            cfg = Config.parse_profile(profiles[active], resolve=False)
+            provider = PROVIDERS[cfg.provider][0]
+            self.note.setText(
+                f"{active} · {provider} reçoit le stock, le contexte récent et la demande."
+            )
+            self.note.setToolTip(cfg.model)
+        except ValueError:
+            self.note.setText("Vérifiez votre profil dans Configuration IA.")
+
     def change_mode(self):
         self.history.clear()
         self.chat.clear()
         local = self.mode.currentIndex() == 0
-        self.note.setText(
-            "Aucun appel à une API."
-            if local
-            else "Le fournisseur reçoit le stock, le contexte récent et la demande."
-        )
+        self.profile_hint()
         self.prompt.setPlainText(PROMPT if local else "")
         self.say(
             "Astra",
@@ -488,6 +485,7 @@ class Window(QMainWindow):
     def connection_finished(self):
         job = self.connection
         self.connection = None
+        self.log_calls(job)
         self.busy(False)
         self.test_button.setText("Tester la connexion IA")
         job.deleteLater()
@@ -516,20 +514,49 @@ class Window(QMainWindow):
         dialog.exec()
         dialog.deleteLater()
 
+    def log_calls(self, job):
+        try:
+            record(ROOT / "journal.local.json", job.entries, not job.error)
+        except (ValueError, OSError) as exc:
+            self.logs.setText("Journal indisponible")
+            self.logs.setToolTip(str(exc))
+
+    def open_journal(self):
+        try:
+            dialog = Journal(self, ROOT / "journal.local.json")
+        except (ValueError, OSError) as exc:
+            return self.warn(exc)
+        dialog.exec()
+        dialog.deleteLater()
+
     def configure(self):
         path = ROOT / "config.json"
-        if os.name != "nt" or not path.is_file():
-            self.open_file(path)
-            return
         try:
-            subprocess.Popen(
-                [
-                    str(Path(os.environ["SystemRoot"]) / "System32" / "notepad.exe"),
-                    str(path),
-                ]
+            dialog = Settings(self, path)
+        except (ValueError, OSError) as exc:
+            self.warn(f"{exc}\nCorrigez le fichier dans l’éditeur.\n{path}")
+            if os.name == "nt":
+                try:
+                    subprocess.Popen(
+                        [
+                            str(
+                                Path(os.environ["SystemRoot"])
+                                / "System32"
+                                / "notepad.exe"
+                            ),
+                            str(path),
+                        ]
+                    )
+                except OSError:
+                    self.open_file(path)
+            return
+        if dialog.exec():
+            self.history.clear()
+            self.profile_hint()
+            self.status.setText(
+                f"Profil actif · {dialog.current.text()} · Contexte IA réinitialisé"
             )
-        except OSError:
-            self.open_file(path)
+        dialog.deleteLater()
 
     def open_file(self, path):
         if not path.exists() or not QDesktopServices.openUrl(
@@ -593,6 +620,9 @@ class Window(QMainWindow):
     def finished(self):
         job = self.worker
         self.worker = None
+        self.log_calls(job)
+        if job.entries:
+            self.say("Activité IA", summary(job.entries))
         self.busy(False)
         job.deleteLater()
         if job.error:

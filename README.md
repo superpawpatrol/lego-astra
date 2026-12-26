@@ -1,4 +1,4 @@
-# Astra 1.1.2 · Atelier de construction
+# Astra 1.2.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
@@ -30,13 +30,34 @@ Dans **Mon set**, cliquez sur **Phare · 1 200 pièces** puis **Envoyer**. Ce bo
 
 Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoyez plusieurs minutes. Saisissez un numéro dans le champ **Étape** puis appuyez sur **Entrée** pour accéder directement à une étape. La case **Ajouts en rose** affiche une vue du dessus sur les grands plans. Le bouton **Annuler** demande l’arrêt au prochain point de progression. Un appel IA en cours peut encore se terminer et être facturé.
 
-## Choisir une IA
+## Configurer une IA sans éditer de fichier
 
-1. Lancez Astra et cliquez sur **Configuration IA**. Le Bloc-notes ouvre le fichier personnel `config.json` à la racine du dossier.
-2. Dans `examples\configs`, ouvrez le profil de votre choix avec le Bloc-notes. Copiez tout son contenu dans `config.json`, en remplaçant le contenu précédent. Ne juxtaposez pas plusieurs profils.
-3. Renseignez la clé si nécessaire, enregistrez puis choisissez **Assistant IA**. Le fichier est relu à chaque envoi. Si vous changez de fournisseur, passez d’abord par **Exemple local** pour effacer le contexte de la discussion précédente.
-4. Cliquez sur **Tester la connexion IA**. Vérifiez le fournisseur, le modèle et le fichier indiqués.
-5. Commencez par un petit essai, par exemple « Construis une tour de trois briques avec mon set ». Demandez ensuite une modification. La fenêtre indique si le plan a passé les contrôles.
+1. Cliquez sur **Configuration IA**. Si vous avez copié le fichier de la version 1.1.2, vos réglages sont dans **Principal**. Sinon, choisissez le fournisseur dans la liste. L’adresse est préremplie, sauf pour un serveur personnalisé.
+2. Pour OpenRouter, cliquez sur **Charger les modèles**, puis cochez **Gratuits uniquement**. Choisissez par exemple `nvidia/nemotron-3.5-super-vl:free` si le modèle est disponible. Ce catalogue public se charge sans clé. Renseignez la clé avant le test ou l’activation. L’identifiant peut aussi être saisi à la main. Le catalogue et la taille de contexte dépendent des informations fournies par le serveur. La présence dans la liste ne garantit pas l’accès au modèle.
+3. Réglez les jetons de sortie, le délai réseau, les tentatives, les lots et la compression Caveman. La valeur zéro des jetons correspond au réglage par défaut. Sinon, utilisez de 256 à 128 000 jetons selon votre modèle.
+4. Cliquez sur **Tester ce profil** pour vérifier les réglages en cours avant de les sauvegarder. Seuls les clics sur le chargement et le test lancent des requêtes dans cette fenêtre. Un test peut consommer du quota, même si vous annulez ensuite.
+5. Pour ajouter un autre fournisseur, cliquez sur **Nouveau profil**. Donnez-lui un nom distinct. Sélectionnez à gauche le profil à utiliser, puis cliquez sur **Enregistrer et activer**. Cette action enregistre tous les profils et réinitialise le contexte envoyé à l’IA. **Annuler** abandonne les changements.
+6. Sélectionnez **Assistant IA** et envoyez une petite demande, par exemple « Construis une tour de trois briques avec mon set ». **Exemple local** reste indépendant du fournisseur.
+
+### Clés et mises à jour
+
+Sous Windows, le premier enregistrement graphique transfère les clés saisies ou présentes en clair dans les profils vers le Gestionnaire d’informations d’identification Windows. Le fichier `config.json` conserve les références au coffre. Sur un autre PC ou sous un autre compte, saisissez de nouveau les clés. Les clés des copies précédentes du fichier restent en clair. En cas d’échec du coffre, Astra conserve la configuration précédente.
+
+**Dissocier la clé** retire le lien avec le profil à l’enregistrement. Les anciennes entrées du coffre restent disponibles pour les autres copies de la configuration. Pour les supprimer, ouvrez le Gestionnaire d’informations d’identification, puis **Informations d’identification Windows** et cherchez les entrées commençant par `Astra/`. Une variable d’environnement configurée reste utilisable quand la clé du profil est vide.
+
+Le profil actif reste à la racine de `config.json`. Les autres figurent sous `profiles`. Ne remplacez pas ce fichier par un exemple si vous souhaitez conserver les profils. En cas de JSON illisible, Astra signale l’erreur et ouvre l’éditeur sous Windows.
+
+### Activité et coûts
+
+**Activité IA** affiche les 500 derniers appels consignés dans `journal.local.json`. Utilisez la liste du haut pour isoler une construction ou un test. Le tableau distingue le catalogue, les tests, les générations et les reprises après refus du plan. La durée correspond aux échanges avec le fournisseur, hors rendu Studio.
+
+Les totaux excluent le chargement du catalogue. Astra affiche les jetons déclarés par le fournisseur et le coût USD communiqué par OpenRouter. Un tiret indique une valeur indisponible. Un total partiel ne couvre que les appels renseignés. Les coûts ne constituent pas une facture.
+
+**Exporter le diagnostic JSON** reprend la sélection sans le nom du modèle. Le journal local conserve les identifiants de modèles, les dates, les fournisseurs, les mesures et les états, sans clé, stock, messages ni réponses brutes. Pour repartir de zéro, fermez Astra puis supprimez `journal.local.json`.
+
+### Fournisseurs et exemples de fichiers
+
+Les autres choix intégrés sont **llama.cpp** (port 8080, `LLAMA_API_KEY`), **Ollama** (11434, `OLLAMA_API_KEY`), **OpenAI** (`OPENAI_API_KEY`), **Mistral AI** (`MISTRAL_API_KEY`) et **Compatible OpenAI** (`ASTRA_API_KEY` pour une adresse distante). Utilisez un serveur compatible avec Chat Completions et une adresse de base terminée par `/v1`. LM Studio, llama.cpp et Ollama sont limités à cet ordinateur. Les serveurs distants nécessitent HTTPS.
 
 | Profil à copier | Modèle | Clé si le champ `api_key` est vide |
 | --- | --- | --- |
@@ -47,7 +68,7 @@ Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoye
 
 ### Tester la connexion IA
 
-Le bouton se trouve à côté de **Configuration IA**. Enregistrez d’abord vos changements dans le Bloc-notes. À chaque clic, Astra relit le fichier du dossier lancé. Le test fonctionne même avec un set vide, sans Studio et depuis le mode **Exemple local**. Pour envoyer ensuite une demande de construction au fournisseur, choisissez **Assistant IA**.
+Le bouton se trouve à côté de **Configuration IA**. Il utilise le profil enregistré. À chaque clic, Astra relit le fichier du dossier lancé. Le test fonctionne même avec un set vide, sans Studio et depuis le mode **Exemple local**. Pour envoyer ensuite une demande de construction au fournisseur, choisissez **Assistant IA**.
 
 Astra accepte les noms `model` et `api_key` ainsi que leurs équivalents `modele` et `cle_api` depuis la version 1.1.2. Utilisez une seule orthographe par champ. Une configuration incorrecte bloque la requête. Aucun basculement automatique vers LM Studio n’est effectué.
 
@@ -59,7 +80,7 @@ Pour OpenRouter, vérifiez que le résultat indique `https://openrouter.ai/api/v
 
 Chargez un modèle de conversation dans LM Studio et démarrez son serveur local dans l’onglet Developer. Ouvrez [la liste des modèles](http://127.0.0.1:1234/v1/models). Si la liste contient un seul identifiant, le réglage `auto` convient. Sinon, remplacez `auto` par l’identifiant `id` du modèle de conversation, en conservant les guillemets. Adaptez le port 1234 si nécessaire. Pour un serveur avec authentification, renseignez son jeton. L’adresse de ce profil doit rester locale.
 
-Ce profil autorise jusqu’à 20 lots par tentative et 8 192 jetons de sortie par lot. Le modèle doit disposer d’assez de contexte pour les instructions, l’inventaire, la discussion et la réponse. Si le contexte est insuffisant, démarrez une nouvelle discussion et réduisez la taille de l’inventaire ou du projet. [Documentation LM Studio](https://lmstudio.ai/docs/developer/openai-compat).
+Le fichier exemple LM Studio autorise jusqu’à 20 lots par tentative et 8 192 jetons de sortie par lot. Le modèle doit disposer d’assez de contexte pour les instructions, l’inventaire, la discussion et la réponse. Si le contexte est insuffisant, démarrez une nouvelle discussion et réduisez la taille de l’inventaire ou du projet. [Documentation LM Studio](https://lmstudio.ai/docs/developer/openai-compat).
 
 ### OpenRouter ou Anthropic direct
 
@@ -67,7 +88,7 @@ Choisissez un seul fournisseur. Pour OpenRouter, créez une [clé OpenRouter](ht
 
 Dans Windows, cherchez « Modifier les variables d’environnement pour votre compte », créez la variable indiquée dans le tableau et relancez Astra. Autre possibilité, placez votre clé dans `api_key` entre les guillemets. La clé inscrite dans le fichier reste en clair. Ne partagez jamais ce fichier. Les exemples livrés ne contiennent aucun secret.
 
-Les deux profils distants sont réglés à 64 000 jetons de sortie maximum, un lot et deux tentatives. Chaque requête peut être facturée. Pour limiter les coûts, commencez par `attempts` à 1. Le maximum d’appels de génération par envoi est `attempts × max_batches`. Une demande de correction repart du début. Aucune sortie partielle n’est publiée. Les serveurs distants reçoivent la demande, le stock admissible et les dimensions, les trois derniers échanges au plus et, selon le cas, le lot précédent ou les erreurs de validation.
+Les exemples OpenRouter et Anthropic sont réglés à 64 000 jetons de sortie maximum, un lot et deux tentatives. Chaque requête peut être facturée. Pour limiter les coûts, commencez par `attempts` à 1. Le maximum d’appels de génération par envoi est `attempts × max_batches`. Une demande de correction repart du début. Aucune sortie partielle n’est publiée. Les serveurs distants reçoivent la demande, le stock admissible et les dimensions, les trois derniers échanges au plus et, selon le cas, le lot précédent ou les erreurs de validation.
 
 ### Réglages des grands plans
 

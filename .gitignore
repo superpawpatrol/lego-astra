@@ -7,3 +7,4 @@ __pycache__/
 .ruff_cache/
 *.log
 correspondances.local.json
+journal.local.json

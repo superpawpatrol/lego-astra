@@ -37,3 +37,8 @@ QTableCornerButton::section {background:#eef3f6;border:0}
 QDialog QCheckBox::indicator {width:14px;height:14px;border:2px solid #516677;border-radius:4px;background:white}
 QDialog QCheckBox::indicator:checked {background:#067461;border-color:#064a40}
 QDialog QCheckBox:focus {border:1px solid #247aa9}
+QDialog QListWidget {background:white;color:#192f43;border:1px solid #ced8df;border-radius:8px;padding:4px;outline:0}
+QDialog QListWidget::item {padding:10px 6px;border-radius:5px}
+QDialog QListWidget::item:selected {background:#d6eeeb;color:#064a40;font-weight:600}
+QDialog QLineEdit:read-only {background:#eef3f6;color:#30485a}
+QDialog QCheckBox:disabled {color:#516677}
