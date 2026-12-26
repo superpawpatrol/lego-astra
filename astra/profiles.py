@@ -26,6 +26,7 @@ def vault(data, secret=None):
     ref = data["credential"]
     target = f"Astra/{ref}/" + hashlib.sha256(origin.encode()).hexdigest()
     try:
+        import pywintypes
         import win32cred
         import win32crypt
 
@@ -44,12 +45,12 @@ def vault(data, secret=None):
                     "Type": win32cred.CRED_TYPE_GENERIC,
                     "TargetName": target,
                     "UserName": "Astra",
-                    "CredentialBlob": secret.encode("utf-16-le"),
+                    "CredentialBlob": secret,
                     "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE,
                 },
                 0,
             )
-        except win32cred.error as exc:
+        except pywintypes.error as exc:
             if exc.winerror != 1312:  # ERROR_NO_SUCH_LOGON_SESSION
                 raise
             # Certaines sessions de service ne disposent pas de coffre.

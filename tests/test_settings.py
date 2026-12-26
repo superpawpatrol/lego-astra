@@ -101,6 +101,22 @@ class SettingsTests(unittest.TestCase):
         )
         self.assertNotIn("fictive", self.path.read_text())
 
+    @unittest.skipUnless(os.name == "nt", "DPAPI Windows")
+    def test_windows_without_vault(self):
+        import pywintypes
+        import win32cred
+
+        active, profiles = read_profiles(self.path)
+        with patch.object(
+            win32cred,
+            "CredWrite",
+            side_effect=pywintypes.error(1312, "CredWrite", "no session"),
+        ):
+            save_profiles(self.path, active, profiles)
+        self.assertIn("dpapi:", self.path.read_text())
+        self.assertNotIn("fictive", self.path.read_text())
+        self.assertEqual(Config.load(self.path).api_key.get_secret_value(), "fictive")
+
     def test_preserve_file(self):
         original = self.path.read_bytes()
         d = Settings(self.main, self.path)
