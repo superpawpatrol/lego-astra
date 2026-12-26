@@ -1,4 +1,4 @@
-# Astra 1.1.1 · Atelier de construction
+# Astra 1.1.2 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
@@ -35,13 +35,25 @@ Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoye
 1. Lancez Astra et cliquez sur **Configuration IA**. Le Bloc-notes ouvre le fichier personnel `config.json` à la racine du dossier.
 2. Dans `examples\configs`, ouvrez le profil de votre choix avec le Bloc-notes. Copiez tout son contenu dans `config.json`, en remplaçant le contenu précédent. Ne juxtaposez pas plusieurs profils.
 3. Renseignez la clé si nécessaire, enregistrez puis choisissez **Assistant IA**. Le fichier est relu à chaque envoi. Si vous changez de fournisseur, passez d’abord par **Exemple local** pour effacer le contexte de la discussion précédente.
-4. Commencez par un petit essai, par exemple « Construis une tour de trois briques avec mon set ». Demandez ensuite une modification. La fenêtre indique si le plan a passé les contrôles.
+4. Cliquez sur **Tester la connexion IA**. Vérifiez le fournisseur, le modèle et le fichier indiqués.
+5. Commencez par un petit essai, par exemple « Construis une tour de trois briques avec mon set ». Demandez ensuite une modification. La fenêtre indique si le plan a passé les contrôles.
 
 | Profil à copier | Modèle | Clé si le champ `api_key` est vide |
 | --- | --- | --- |
 | [LM Studio](examples/configs/config.lmstudio.json) | `auto` ou l’identifiant exact du modèle local | Facultative, variable `LM_API_TOKEN` |
 | [OpenRouter](examples/configs/config.openrouter.json) | `anthropic/claude-opus-5.6` ou un autre identifiant OpenRouter | `OPENROUTER_API_KEY` |
+| [OpenRouter avec NVIDIA Nemotron](examples/configs/config.openrouter-nemotron.json) | `nvidia/nemotron-3.5-super-vl:free` | `OPENROUTER_API_KEY` |
 | [Anthropic direct](examples/configs/config.anthropic.json) | `claude-opus-5-6` | `ANTHROPIC_API_KEY` |
+
+### Tester la connexion IA
+
+Le bouton se trouve à côté de **Configuration IA**. Enregistrez d’abord vos changements dans le Bloc-notes. À chaque clic, Astra relit le fichier du dossier lancé. Le test fonctionne même avec un set vide, sans Studio et depuis le mode **Exemple local**. Pour envoyer ensuite une demande de construction au fournisseur, choisissez **Assistant IA**.
+
+Astra accepte les noms `model` et `api_key` ainsi que leurs équivalents `modele` et `cle_api` depuis la version 1.1.2. Utilisez une seule orthographe par champ. Une configuration incorrecte bloque la requête. Aucun basculement automatique vers LM Studio n’est effectué.
+
+Le test demande une réponse « OK » au modèle. Il utilise la même adresse et la même authentification que la construction, sans transmettre le stock ou la conversation. Le plafond de sortie est de 256 jetons et le délai d’inactivité est limité à 30 secondes. L’appel peut consommer du quota ou être facturé. Le résultat indique le modèle demandé, l’adresse, la durée et le chemin de configuration. Une réponse texte non vide confirme que le modèle répond. Elle ne garantit pas la génération d’un plan complet.
+
+Pour OpenRouter, vérifiez que le résultat indique `https://openrouter.ai/api/v1/chat/completions`. Dans `base_url`, conservez uniquement `https://openrouter.ai/api/v1`. Une erreur 401 invite à vérifier la clé, une erreur 404 à vérifier le modèle et les fournisseurs autorisés, une erreur 429 à vérifier les quotas. Ne partagez jamais votre clé pour demander de l’aide.
 
 ### LM Studio sur le même PC
 
@@ -77,7 +89,7 @@ Chaque nouveau modèle repart du set initial. Les constructions précédentes re
 - En XML **BrickLink**, utilisez une liste INVENTORY de pièces P, avec ITEMID, COLOR et MINQTY ou QTY. Les couleurs BrickLink ne sont pas les codes LDraw. Astra les convertit via les tables de Studio. Voir [le XML équivalent](examples/maison.xml).
 - Les doublons identiques s’additionnent. Les fichiers dépassant 2 Mo, les quantités non entières ou non positives et les couleurs héritées sont refusés. Les références ou couleurs non vérifiables sont exclues des propositions IA.
 
-### Vérifier un import XML dans Astra 1.1.1
+### Vérifier un import XML
 
 1. Cliquez sur **Importer CSV / XML** et choisissez votre fichier. La fenêtre indique les pièces retenues et les lignes exclues. **Annuler** conserve le set et la construction en cours.
 2. Astra reconnaît les correspondances uniques, les codes identiques et les alias LDraw qui renvoient tous à la même pièce sans changer sa couleur ni sa géométrie. Par exemple, dans la bibliothèque Studio testée, BrickLink `3069` donne `30070.dat` et `3069b.dat`. Le premier fichier déclare le second comme cible de son alias. Astra retient donc `3069b` une seule fois.

@@ -79,7 +79,9 @@ Sur le dernier lot, mets "more":false et résume la construction entière dans m
     ]
     retry = []
     for i in range(cfg.attempts):
-        progress(f"{mode}  ·  Proposition {i + 1}/{cfg.attempts}")
+        progress(
+            f"{cfg.provider} · {cfg.model} · {mode} · Proposition {i + 1}/{cfg.attempts}"
+        )
         answer = ""
         accepted = []
         continuation = []

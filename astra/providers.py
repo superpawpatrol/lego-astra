@@ -7,7 +7,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
 KEYS = {
     "openrouter": "OPENROUTER_API_KEY",
@@ -36,42 +36,82 @@ class Config(BaseModel):
     timeout_seconds: int = Field(default=600, ge=10, le=3600)
     max_batches: int = Field(default=1, ge=1, le=40)
 
+    @property
+    def endpoint(self):
+        return self.base_url + (
+            "/messages" if self.provider == "anthropic" else "/chat/completions"
+        )
+
     @classmethod
     def load(cls, path: Path):
         try:
-            cfg = cls.model_validate_json(path.read_text(encoding="utf-8-sig"))
-            cfg.base_url = cfg.base_url.rstrip("/")
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        except OSError:
+            raise ValueError(f"Fichier inaccessible : {path}") from None
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"JSON incorrect dans config.json, ligne {exc.lineno}, colonne {exc.colno}."
+            ) from None
+        except (UnicodeError, RecursionError):
+            raise ValueError(
+                "Vérifiez le format JSON et l’encodage UTF-8 de config.json."
+            ) from None
+        if not isinstance(data, dict):
+            raise ValueError("config.json doit contenir un objet JSON.")
+        for alias, field in (("modele", "model"), ("cle_api", "api_key")):
+            if alias in data:
+                if field in data:
+                    raise ValueError(
+                        f"Gardez uniquement {field} ou {alias} dans config.json."
+                    )
+                data[field] = data.pop(alias)
+        try:
+            cfg = cls.model_validate(data)
+        except ValidationError as exc:
+            fields = sorted(
+                {
+                    e["loc"][0]
+                    for e in exc.errors(include_input=False)
+                    if e["loc"] and e["loc"][0] in cls.model_fields
+                }
+            )
+            cause = ", ".join(fields) or "champ inconnu"
+            raise ValueError(f"Vérifiez config.json ({cause}).") from None
+        cfg.base_url = cfg.base_url.rstrip("/")
+        if cfg.provider in REMOTE and cfg.base_url != REMOTE[cfg.provider]:
+            raise ValueError(
+                f"Pour {cfg.provider}, utilisez base_url = {REMOTE[cfg.provider]}."
+            )
+        try:
             u = urlsplit(cfg.base_url)
             local = u.hostname in ("localhost", "127.0.0.1", "::1")
             if (
                 not u.hostname
-                or u.username
-                or u.password
+                or u.username is not None
+                or u.password is not None
                 or u.fragment
                 or u.query
+                or u.port == 0
                 or not (u.scheme == "https" or local and u.scheme == "http")
             ):
                 raise ValueError
-            if cfg.provider == "lmstudio" and not local:
-                raise ValueError
-            if cfg.provider in REMOTE and cfg.base_url != REMOTE[cfg.provider]:
-                raise ValueError
-        except (ValueError, OSError) as exc:
+        except ValueError:
             raise ValueError(
-                "Vérifiez config.json et l’adresse du fournisseur. LM Studio utilise une adresse locale."
-            ) from exc
+                f"Adresse base_url incorrecte pour {cfg.provider}."
+            ) from None
+        if cfg.provider == "lmstudio" and not local:
+            raise ValueError("LM Studio nécessite une adresse locale.")
         if not cfg.model:
-            raise ValueError(
-                "Indiquez le modèle dans config.json ou sélectionnez Exemple local."
-            )
+            raise ValueError("Indiquez model ou modele dans config.json.")
         var = KEYS[cfg.provider]
-        if not cfg.api_key.get_secret_value() and (
+        if not cfg.api_key.get_secret_value().strip() and (
             not local or cfg.provider == "lmstudio"
         ):
             cfg.api_key = SecretStr(os.getenv(var, ""))
+        cfg.api_key = SecretStr(cfg.api_key.get_secret_value().strip())
         if not local and not cfg.api_key.get_secret_value():
             raise ValueError(
-                f"Clé API absente. Renseignez api_key dans config.json ou {var}."
+                f"Clé API absente. Renseignez api_key ou cle_api dans config.json, ou la variable {var}."
             )
         return cfg
 
@@ -113,7 +153,38 @@ def claude_stream(response):
     raise ProviderError("Flux Claude interrompu, aucun plan publié.")
 
 
+def problem(code):
+    advice = {
+        400: "Requête refusée. Vérifiez le modèle et les paramètres, notamment max_tokens.",
+        401: "Authentification refusée. Vérifiez la clé API du fournisseur.",
+        402: "Crédits insuffisants ou plafond de dépense atteint.",
+        403: "Accès refusé. Vérifiez les permissions de la clé et les règles de confidentialité.",
+        404: "Route ou modèle indisponible. Vérifiez l’identifiant du modèle et les fournisseurs autorisés.",
+        413: "Requête trop volumineuse. Réduisez le contexte.",
+        422: "Paramètres incompatibles avec le modèle.",
+        429: "Quota ou limite de débit atteint. Réessayez plus tard.",
+        502: "Le fournisseur du modèle a renvoyé une réponse incorrecte.",
+        503: "Aucun serveur disponible pour ce modèle. Réessayez plus tard.",
+        529: "Service surchargé. Réessayez plus tard.",
+    }
+    return advice.get(code, "Vérifiez l’adresse, le modèle et l’état du service.")
+
+
 def complete(cfg: Config, messages: list[dict]) -> str:
+    return _request(cfg, messages)[0]
+
+
+def probe(cfg: Config) -> str:
+    """Une génération courte sans contexte utilisateur. Retourne le modèle demandé."""
+    small = cfg.model_copy(
+        update={"timeout_seconds": min(30, cfg.timeout_seconds), "max_tokens": 256}
+    )
+    return _request(
+        small, [{"role": "user", "content": "Reply with only OK."}], probe_mode=True
+    )[1]
+
+
+def _request(cfg: Config, messages: list[dict], *, probe_mode=False) -> tuple[str, str]:
     headers = {}
     if token := cfg.api_key.get_secret_value():
         headers["Authorization"] = "Bearer " + token
@@ -144,39 +215,48 @@ def complete(cfg: Config, messages: list[dict]) -> str:
                 payload["model"] = ids[0]
             if native:
                 with client.stream(
-                    "POST", cfg.base_url + "/messages", headers=headers, json=payload
+                    "POST", cfg.endpoint, headers=headers, json=payload
                 ) as response:
                     response.raise_for_status()
                     text = claude_stream(response)
             else:
-                response = client.post(
-                    cfg.base_url + "/chat/completions", headers=headers, json=payload
-                )
+                response = client.post(cfg.endpoint, headers=headers, json=payload)
                 response.raise_for_status()
-                choice = response.json()["choices"][0]
+                result = response.json()
+                if "error" in result:
+                    code = result["error"].get("code")
+                    if type(code) is int:
+                        raise ProviderError(f"Erreur API {code} · {problem(code)}")
+                    raise ProviderError("Le fournisseur a signalé une erreur.")
+                choice = result["choices"][0]
+                if probe_mode and choice.get("finish_reason") == "length":
+                    raise ProviderError(
+                        "Serveur joint. Réponse interrompue à la limite du test (256 jetons)."
+                    )
                 check_finish(choice.get("finish_reason"))
                 text = choice["message"]["content"]
             if not isinstance(text, str) or not text.strip() or len(text) > MAX_ANSWER:
                 raise ValueError
-            return text
+            return text, payload["model"]
     except ProviderError:
         raise
     except httpx.HTTPStatusError as exc:
         raise ProviderError(
-            f"HTTP {exc.response.status_code} · Vérifiez le fournisseur, le modèle, la clé et le quota."
+            f"HTTP {exc.response.status_code} · {problem(exc.response.status_code)}"
         ) from None
     except httpx.TimeoutException:
         raise ProviderError(
-            "Délai dépassé. Vérifiez le serveur ou augmentez timeout_seconds."
+            f"Pas de réponse après {cfg.timeout_seconds} s d’inactivité. Vérifiez le serveur."
+        ) from None
+    except httpx.HTTPError:
+        raise ProviderError(
+            f"Connexion à {cfg.provider} impossible. Vérifiez l’adresse, le réseau et le certificat TLS."
         ) from None
     except (
-        httpx.HTTPError,
         ValueError,
         TypeError,
         KeyError,
         IndexError,
         AttributeError,
     ) as exc:
-        raise ProviderError(
-            f"Fournisseur {cfg.provider} injoignable ou réponse incompatible."
-        ) from exc
+        raise ProviderError(f"Réponse de {cfg.provider} vide ou incompatible.") from exc

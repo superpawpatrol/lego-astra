@@ -7,6 +7,7 @@ import tempfile
 from collections import Counter
 from html import escape
 from pathlib import Path
+from time import monotonic
 
 from PySide6.QtCore import QEvent, QSize, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
@@ -41,6 +42,7 @@ from . import __version__
 from .assistant import design
 from .export import is_large, legend
 from .import_dialog import ImportDialog
+from .providers import Config, ProviderError, probe
 from .stock import add, key, read_stock, write_stock
 from .studio import ROOT, api
 
@@ -118,6 +120,26 @@ class Worker(QThread):
             self.error = str(exc)[:1100] or type(exc).__name__
 
 
+class ConnectionTest(QThread):
+    """Le test ne reçoit ni inventaire, ni historique, ni demande en cours."""
+
+    def __init__(self, cfg):
+        super().__init__()
+        self.cfg = cfg
+        self.error = ""
+        self.model = cfg.model
+
+    def run(self):
+        started = monotonic()
+        try:
+            self.model = probe(self.cfg)
+        except ProviderError as exc:
+            self.error = str(exc)
+        except Exception:  # noqa: BLE001 — aucun contenu brut du fournisseur dans le dialogue
+            self.error = "Test interrompu par une erreur inattendue."
+        self.elapsed = monotonic() - started
+
+
 class Window(QMainWindow):
     def __init__(self, output=ROOT / "sorties"):
         super().__init__()
@@ -128,6 +150,7 @@ class Window(QMainWindow):
         self.setMinimumSize(1040, 660)
         self.setStyleSheet((ROOT / "astra/style.qss").read_text(encoding="utf-8"))
         self.worker = None
+        self.connection = None
         self.history = []
         self.current = None
         self.index = 0
@@ -143,12 +166,17 @@ class Window(QMainWindow):
         head.setObjectName("top")
         mark = QLabel()
         mark.setPixmap(logo())
+        self.test_button = button("Tester la connexion IA", self.test_connection)
+        self.test_button.setToolTip(
+            "Envoie un court message au modèle configuré, sans votre set ni la conversation. Cet appel peut être facturé."
+        )
         self.settings = button("Configuration IA", self.configure)
         bar = row(
             mark,
             label("ASTRA", "brand"),
             label("   /   Atelier de construction", "product"),
             None,
+            self.test_button,
             self.settings,
         )
         bar.setContentsMargins(23, 13, 23, 13)
@@ -438,10 +466,46 @@ class Window(QMainWindow):
             except OSError as exc:
                 self.warn(exc)
 
-    def warn(self, text):
+    def test_connection(self):
+        if self.worker or self.connection:
+            return
+        path = ROOT / "config.json"
+        try:
+            cfg = Config.load(path)
+        except ValueError as exc:
+            return self.warn(
+                f"Configuration incorrecte. Aucun appel envoyé.\n{exc}\n\n{path}"
+            )
+        self.connection = ConnectionTest(cfg)
+        self.connection.finished.connect(self.connection_finished)
+        self.busy(True)
+        self.send.setEnabled(False)
+        self.send.setText("Envoyer")
+        self.test_button.setText("Test en cours…")
+        self.status.setText(f"Test de {cfg.provider} · {cfg.model} · {cfg.base_url}")
+        self.connection.start()
+
+    def connection_finished(self):
+        job = self.connection
+        self.connection = None
+        self.busy(False)
+        self.test_button.setText("Tester la connexion IA")
+        job.deleteLater()
+        title = "Échec du test" if job.error else "Connexion réussie"
+        cfg = job.cfg
+        self.status.setText(f"{title} · {cfg.provider} · {job.elapsed:.2f} s")
+        details = f"{title} · {job.elapsed:.2f} s\n{cfg.provider} · {job.model}\n{cfg.endpoint}\n\n{job.error or 'Le modèle a renvoyé une réponse texte.'}\n\nConfiguration utilisée\n{ROOT / 'config.json'}"
+        secret = cfg.api_key.get_secret_value()
+        if secret:
+            details = details.replace(secret, "[masqué]")
+        self.warn(details, info=not job.error)
+
+    def warn(self, text, *, info=False):
         dialog = QMessageBox(self)
         dialog.setOption(QMessageBox.Option.DontUseNativeDialog, True)
-        dialog.setIcon(QMessageBox.Icon.Warning)
+        dialog.setIcon(
+            QMessageBox.Icon.Information if info else QMessageBox.Icon.Warning
+        )
         dialog.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse
             | Qt.TextInteractionFlag.TextSelectableByKeyboard
@@ -482,6 +546,8 @@ class Window(QMainWindow):
             )
 
     def submit(self):
+        if self.connection:
+            return
         if self.worker:
             self.worker.requestInterruption()
             self.send.setEnabled(False)
@@ -517,6 +583,7 @@ class Window(QMainWindow):
             self.empty,
             self.prompt,
             self.mode,
+            self.test_button,
             self.settings,
         ]:
             w.setEnabled(not flag)
@@ -606,7 +673,7 @@ class Window(QMainWindow):
         return super().eventFilter(obj, event)
 
     def closeEvent(self, event):
-        if self.worker:
+        if self.worker or self.connection:
             event.ignore()
             self.status.setText(
                 "Attendez la fin du traitement avant de fermer l’atelier."

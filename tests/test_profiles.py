@@ -11,7 +11,7 @@ import httpx
 
 from astra.assistant import design
 from astra.plan import Plan, Step
-from astra.providers import Config, ProviderError, complete
+from astra.providers import Config, ProviderError, complete, probe
 from astra.stock import read_stock
 from astra.studio import ROOT
 from astra.tower import lighthouse
@@ -224,3 +224,152 @@ class Profiles(unittest.TestCase):
             w.jump.setValue(1)
             self.assertFalse(w.prev.isEnabled())
         w.close()
+
+
+class Connection(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "config.json"
+        self.data = json.loads(
+            (CONFIGS / "config.openrouter-nemotron.json").read_text()
+        )
+        self.data["cle_api"] = "test-secret"
+
+    def config(self):
+        self.path.write_text(json.dumps(self.data), encoding="utf-8")
+        return Config.load(self.path)
+
+    def test_french_openrouter(self):
+        cfg = self.config()
+        calls = []
+
+        def send(req):
+            calls.append(str(req.url))
+            self.assertEqual(req.headers["Authorization"], "Bearer test-secret")
+            body = json.loads(req.content)
+            self.assertEqual(body["model"], "nvidia/nemotron-3.5-super-vl:free")
+            if len(calls) == 1:
+                self.assertEqual(body["max_tokens"], 256)
+                self.assertEqual(
+                    body["messages"],
+                    [{"role": "user", "content": "Reply with only OK."}],
+                )
+            else:
+                self.assertEqual(body["max_tokens"], 64000)
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": "OK"}}]}
+            )
+
+        client = httpx.Client
+        with patch(
+            "astra.providers.httpx.Client",
+            side_effect=lambda **kw: client(transport=httpx.MockTransport(send), **kw),
+        ):
+            self.assertEqual(probe(cfg), self.data["modele"])
+            self.assertEqual(complete(cfg, DIALOG), "OK")
+        self.assertEqual(calls, ["https://openrouter.ai/api/v1/chat/completions"] * 2)
+        self.assertEqual(cfg.timeout_seconds, 1800)
+
+    def test_configuration_errors(self):
+        for extra in [
+            {"api_key": "test-secret"},
+            {"model": "other"},
+            {"base_url": "http://127.0.0.1:1234/v1"},
+            {"timeout_seconds": 0},
+        ]:
+            with (
+                self.subTest(extra=extra),
+                patch.dict(self.data, extra),
+                self.assertRaises(ValueError) as err,
+            ):
+                self.config()
+            self.assertNotIn("LM Studio", str(err.exception))
+            self.assertNotIn("test-secret", str(err.exception))
+        self.path.write_text('{"provider":')
+        with self.assertRaisesRegex(ValueError, "ligne 1"):
+            Config.load(self.path)
+
+    def test_probe_errors(self):
+        for status in (401, 402, 403, 404, 429, 503, 200):
+            client = httpx.Client(
+                transport=httpx.MockTransport(
+                    lambda req, code=status: httpx.Response(
+                        code, json={"error": {"code": 429, "message": "test-secret"}}
+                    )
+                )
+            )
+            with (
+                patch("astra.providers.httpx.Client", return_value=client),
+                self.assertRaises(ProviderError) as err,
+            ):
+                probe(self.config())
+            self.assertIn(str(status if status != 200 else 429), str(err.exception))
+            self.assertNotIn("test-secret", str(err.exception))
+
+    def test_gui_connection(self):
+        import threading
+        import time
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        from PySide6.QtWidgets import QApplication
+
+        from astra.gui import Window
+
+        calls = []
+
+        class Local(BaseHTTPRequestHandler):
+            def do_POST(self):
+                calls.append(
+                    (
+                        self.path,
+                        json.loads(
+                            self.rfile.read(int(self.headers["content-length"]))
+                        ),
+                    )
+                )
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"choices":[{"message":{"content":"OK"}}]}')
+
+        app = QApplication.instance() or QApplication([])
+        w = Window()
+        self.addCleanup(w.close)
+        w.prompt.setPlainText("Ma demande privee")
+        stock = w.stock.copy()
+        with (
+            HTTPServer(("127.0.0.1", 0), Local) as server,
+            patch("astra.gui.ROOT", self.path.parent),
+            patch.object(w, "warn") as notice,
+        ):
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                self.path.write_text("{}")
+                w.test_button.click()
+                self.assertIn("Aucun appel", notice.call_args.args[0])
+                self.data.update(
+                    provider="lmstudio",
+                    base_url=f"http://127.0.0.1:{server.server_port}/v1",
+                    modele="modele-test",
+                    cle_api="",
+                )
+                self.config()
+                w.test_button.click()
+                self.assertFalse(w.test_button.isEnabled())
+                deadline = time.monotonic() + 10
+                while w.connection and time.monotonic() < deadline:
+                    app.processEvents()
+                    time.sleep(0.01)
+                self.assertIsNone(w.connection)
+                self.assertTrue(w.test_button.isEnabled())
+                self.assertIn("Connexion réussie", notice.call_args.args[0])
+                self.assertIn("modele-test", notice.call_args.args[0])
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][0], "/v1/chat/completions")
+                self.assertNotIn("privee", str(calls))
+                self.assertEqual(w.stock, stock)
+                self.assertEqual(w.prompt.toPlainText(), "Ma demande privee")
+            finally:
+                server.shutdown()
+                thread.join()

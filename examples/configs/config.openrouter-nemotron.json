@@ -1,0 +1,11 @@
+{
+  "provider": "openrouter",
+  "base_url": "https://openrouter.ai/api/v1",
+  "modele": "nvidia/nemotron-3.5-super-vl:free",
+  "cle_api": "",
+  "max_tokens": 64000,
+  "timeout_seconds": 1800,
+  "max_batches": 1,
+  "attempts": 2,
+  "caveman": true
+}
