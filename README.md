@@ -1,4 +1,4 @@
-# Astra 1.5.0 · Atelier de construction
+# Astra 2.0.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
@@ -6,15 +6,63 @@ Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous po
 
 ## Mettre à jour Astra
 
-Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/main.zip) dans un nouveau dossier. Fermez Astra avant de copier `config.json`, `correspondances.local.json` et, si vous les avez, `collection.sqlite3` et `journal.local.json`. Le catalogue facultatif `catalogue.local.sqlite3` peut aussi être copié ou téléchargé à nouveau. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
+Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2-moteur-conception.zip) dans un nouveau dossier. Fermez Astra avant de copier `config.json`, `correspondances.local.json` et, si vous les avez, `collection.sqlite3` et `journal.local.json`. Le catalogue facultatif `catalogue.local.sqlite3` peut aussi être copié ou téléchargé à nouveau. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
 
 ## Première installation sur Windows 10 ou 11 en 64 bits
 
 1. Installez [BrickLink Studio 2.0](https://www.bricklink.com/v3/studio/download.page). Ouvrez-le une première fois, laissez les bibliothèques se mettre à jour et fermez-le.
 2. Installez [Python 3.12 pour Windows x64](https://www.python.org/downloads/release/python-31210/) avec le lanceur **py** puis [Git pour Windows](https://git-scm.com/download/win) en conservant les options proposées.
-3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/main.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
+3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2-moteur-conception.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
 4. Double-cliquez sur **Installer.cmd** avec Internet disponible. Attendez la mention « Installation terminee ». Cette opération télécharge les dépendances dans le dossier du projet. Elle ne modifie pas Studio.
 5. Pour chaque utilisation, double-cliquez sur **Lancer.cmd**. Laissez la console ouverte pendant la session.
+
+## Architecte V2
+
+**Architecte V2** prépare un plan que vous pouvez examiner, modifier et approuver avant le montage. **Envoyer** conserve le fonctionnement de la V1.5, notamment pour modifier une sélection depuis l’atelier 3D.
+
+### Essayer une passerelle sans clé
+
+1. Cliquez sur **Maison** pour charger ses 21 pièces. Gardez le mode **Exemple local** et remplacez le texte par « Construis une passerelle ».
+2. Cliquez sur **Architecte V2**, puis **Préparer l’exemple**. Vérifiez le résultat attendu dans la barre du haut. La passerelle utilise 10 pièces en 7 étapes et en laisse 11 disponibles.
+3. Cliquez sur une rampe dans la vue 3D. Son sous-ensemble et ses références s’affichent à gauche. Faites glisser la vue pour tourner et utilisez la molette pour zoomer. Décochez **Surbrillance** pour voir les couleurs réelles et **Vue complète** pour masquer les étapes suivantes.
+4. Cliquez sur **Paramètres** pour explorer les dimensions ou la position des pièces. **Recalculer** met à jour la proposition localement. Un dépassement de stock est refusé. Pour conserver le modèle de démonstration, cliquez sur **Annuler**.
+5. Cochez **Pause après chaque sous-ensemble**, puis **Valider et construire**. Après les fondations, décochez la pause et cliquez sur **Valider et poursuivre**. À la fin des six sous-ensembles, ouvrez la **Notice** ou cliquez sur **Ouvrir dans Studio**.
+
+Vous pouvez aussi demander « maison » avec le même stock ou cliquer sur **Phare · 1 200 pièces** avant d’ouvrir l’architecte. Le phare compte 12 sous-ensembles et 200 étapes. Prévoyez plusieurs minutes pour les contrôles et les 400 images.
+
+### Concevoir avec l’IA
+
+Choisissez **Assistant IA**, décrivez votre objet, ouvrez **Architecte V2** et cliquez sur **Proposer avec l’IA**. Le fournisseur actif reçoit votre demande, le stock utilisable avec les dimensions des pièces et, le cas échéant, le programme de conception en cours. L’architecte peut proposer une variante ou expliquer ce qui manque. La qualité dépend du modèle et de sa capacité à respecter le format demandé. Une proposition incorrecte peut déclencher de nouveaux essais dans la limite configurée.
+
+Le modèle propose des sous-ensembles et des opérations. Le moteur Python calcule les placements, réserve chaque référence dans la bonne couleur et affiche les dimensions, le détail des étapes et le solde prévu. Les boutons de validation lancent les contrôles locaux sans appel IA. L’aperçu seul ne garantit pas la faisabilité.
+
+### Corriger et poursuivre
+
+Si une étape échoue, l’architecte sélectionne le sous-ensemble concerné. Vous pouvez alors choisir l’une de ces actions.
+
+- **Ajuster localement** cherche un petit déplacement du sous-ensemble en cas de défaut géométrique après le premier module. Vérifiez la position proposée dans l’aperçu.
+- **Paramètres** permet de modifier vous-même l’opération.
+- **Réviser avec l’IA** demande au fournisseur de réécrire seulement le sous-ensemble sélectionné. Précisez votre consigne dans la zone de texte. Le diagnostic de l’étape est joint lorsqu’il est disponible.
+
+Les opérations suivantes peuvent dépendre du module corrigé. Examinez le résultat complet puis validez à nouveau. Astra reprend après le dernier sous-ensemble contrôlé si les étapes déjà validées et le format de travail restent identiques. Sinon les contrôles recommencent au début. **Interrompre** demande une pause au prochain point de contrôle. Gardez la fenêtre ouverte pour conserver la progression temporaire. Fermer l’architecte abandonne la proposition en cours. La maquette précédente reste disponible jusqu’à la réussite de tous les contrôles et de l’export.
+
+### Retrouver les paramètres
+
+Après une construction V2, le dossier de sortie contient aussi `architecture.json`. Enregistrez le projet avec **Mes projets → Enregistrer sous…**. Pour le modifier plus tard, ouvrez le fichier `.astra`, puis **Architecte V2 → Reprendre le plan**. Ce recalcul est local. Une modification ultérieure par **Envoyer** ou l’atelier 3D conserve la maquette mais détache le programme devenu obsolète. Enregistrez une version avant ce type de modification.
+
+Astra 2 lit les projets de la V1.5. Ils ne contiennent pas de programme paramétrique. Conservez une copie des originaux si vous souhaitez continuer à utiliser l’ancienne application. Les nouveaux projets utilisent le format 2.
+
+### Opérations disponibles pour les utilisateurs avancés
+
+Dans **Paramètres → JSON avancé**, vous pouvez coller le contenu de [l’exemple de passerelle](examples/pont.json) avec le stock Maison. Les coordonnées sont en unités LDraw. Un tenon mesure 20 unités, une plaque 8 et une brique 24 en hauteur. L’axe Y descend. Les références aux pièces et aux sous-ensembles commencent à 1.
+
+| Opération | Usage |
+| --- | --- |
+| `grid`, `foundation`, `beam`, `column`, `chassis`, `decoration` | Poser une pièce ou la répéter sur les trois axes. |
+| `build_wall`, `facade`, `partition`, `arch`, `tunnel`, `pillar` | Assembler des rangs droits ou décalés avec des ouvertures rectangulaires. |
+| `roof`, `tower` | Construire un toit à deux pans en pentes 3039 ou une tour creuse en briques 3004. |
+| `copy`, `stack` | Répéter un module avec déplacement, rotation ou symétrie sur les références compatibles, ou poser une pièce sur une autre. |
+| `place` | Indiquer des placements individuels pour les détails. |
 
 ## Mes projets · Nouveautés de la version 1.5
 
@@ -216,7 +264,7 @@ Pour essayer sans modifier votre inventaire, ouvrez [le fichier de contrôle](ex
 
 Chaque réussite crée un dossier daté dans `sorties`. Il contient `modele.io`, `modele.ldr`, `notice.html`, deux vues PNG par étape, `set.csv`, `utilisees.csv`, `restantes.csv`, `plan.json` et `controles.json`. Les ajouts en rose servent uniquement au repérage.
 
-Le modèle IA choisit les pièces, positions et étapes. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Les deux fichiers finaux sont contrôlés. Au-delà de 200 pièces ou de 40 étapes, le montage intermédiaire se fait en LDraw, puis Astra le convertit au format Studio. Les vues de la notice sont calculées progressivement. Les transparences y sont approximées et une pièce masquée peut être invisible dans la vue du dessus. Si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
+Avec **Envoyer**, le modèle IA choisit les pièces, positions et étapes. Avec **Architecte V2**, Python développe les opérations proposées avant votre validation. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Les deux fichiers finaux sont contrôlés. Au-delà de 200 pièces ou de 40 étapes, le montage intermédiaire se fait en LDraw, puis Astra le convertit au format Studio. Les vues de la notice sont calculées progressivement. Les transparences y sont approximées et une pièce masquée peut être invisible dans la vue du dessus. Avec **Envoyer**, si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
 
 Cette version accepte jusqu’à **1 200 pièces et 200 étapes**, avec rotations horizontales par quarts de tour. Les attaches simplement supposées, les géométries manquantes et les couleurs inconnues bloquent la validation. Le contrôle géométrique applique les tolérances du serveur amont. Il ne garantit ni la résistance mécanique, ni la stabilité, ni la fidélité artistique à votre demande. Les modifications faites ensuite dans Studio ne sont pas réimportées.
 
@@ -246,6 +294,6 @@ set ASTRA_TEST_LARGE=1
 .venv\Scripts\python.exe -m unittest tests.test_large -v
 ```
 
-Le test vérifie les contrôles, les deux maquettes, les listes et les 400 PNG dans un dossier temporaire. Pour conserver le résultat, lancez le phare depuis l’interface.
+Ces essais vérifient les deux modes de construction, les contrôles, les maquettes, les listes et les 400 PNG par mode dans des dossiers temporaires. Le test V2 réimporte les deux fichiers et compare les placements au plan approuvé. Pour conserver le résultat, lancez le phare depuis l’interface.
 
 Projet indépendant. LEGO et BrickLink sont des marques de leurs propriétaires respectifs. Les données de Studio ne sont pas redistribuées.
