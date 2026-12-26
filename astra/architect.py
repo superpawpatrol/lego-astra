@@ -2,15 +2,17 @@
 
 import json
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
 from .caveman import encode
 from .operations import Blueprint, Module, bounds, expand
+from .optimise import Policy, fit
 from .plan import MAX_STEPS, Plan
 from .projects import Group
 from .providers import Config, ProviderError, complete
+from .quality import Snapshot
 from .stock import check_stock
 from .studio import ROOT, catalogue
 from .usage import mark_correction
@@ -23,6 +25,10 @@ class Proposal:
     groups: list[Group]
     ends: list[int]
     size: tuple[float, float, float]
+
+    changes: list[str] = field(default_factory=list)
+    frames: list[Snapshot] = field(default_factory=list)
+    reference: Plan | None = None
 
     def rows(self):
         for i, group in enumerate(self.groups):
@@ -73,6 +79,45 @@ def compile_design(program, rows):
 
 def local_program(prompt):
     """Programmes lisibles pour tester toutes les étapes sans fournisseur."""
+    if "console" in prompt.lower() or "porte-à-faux" in prompt.lower():
+        return Blueprint(
+            message="Console jaune à renforcer sur une plaque verte.",
+            modules=[
+                {
+                    "name": "Socle",
+                    "operations": [
+                        {
+                            "op": "foundation",
+                            "part": "3036",
+                            "color": 2,
+                            "origin": [0, 0, 0],
+                        }
+                    ],
+                },
+                {
+                    "name": "Appui gauche",
+                    "operations": [
+                        {
+                            "op": "column",
+                            "part": "3003",
+                            "color": 14,
+                            "origin": [-20, -24, 0],
+                        }
+                    ],
+                },
+                {
+                    "name": "Console",
+                    "operations": [
+                        {
+                            "op": "beam",
+                            "part": "3001",
+                            "color": 14,
+                            "origin": [0, -48, 0],
+                        }
+                    ],
+                },
+            ],
+        )
     if "pont" in prompt.lower() or "passerelle" in prompt.lower():
         return Blueprint.model_validate_json((ROOT / "examples/pont.json").read_bytes())
     if "phare" in prompt.lower():
@@ -108,7 +153,7 @@ def local_program(prompt):
         )
     if "maison" not in prompt.lower():
         raise ValueError(
-            "En mode local, demandez une maison, un pont ou un phare. Choisissez Assistant IA pour un autre projet."
+            "En mode local, demandez une maison, un pont, une console ou un phare. Choisissez Assistant IA pour un autre projet."
         )
 
     def walls(y):
@@ -205,7 +250,14 @@ def parse(text, model):
 
 
 def suggest(
-    prompt, rows, progress, *, current=None, repair=None, config=ROOT / "config.json"
+    prompt,
+    rows,
+    progress,
+    *,
+    current=None,
+    repair=None,
+    policy=Policy.EXACT,
+    config=ROOT / "config.json",
 ):
     """Une révision ciblée ne peut remplacer que le module demandé."""
     cfg = Config.load(config)
@@ -236,7 +288,7 @@ def suggest(
                 modules = current.modules.copy()
                 modules[repair] = replacement
                 program = Blueprint(message=current.message, modules=modules)
-            return compile_design(program, rows)
+            return fit(program, rows, policy)
         except ProviderError:
             raise
         except ValueError as exc:
@@ -261,7 +313,7 @@ def prepare(prompt, stock, local, progress, **kwargs):
     progress("Analyse du stock et des dimensions Studio")
     rows, excluded = catalogue(stock)
     proposal = (
-        compile_design(local_program(prompt), rows)
+        fit(local_program(prompt), rows, kwargs.get("policy", Policy.EXACT))
         if local
         else suggest(prompt, rows, progress, **kwargs)
     )

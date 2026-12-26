@@ -67,6 +67,7 @@ class Scene:
         lines = []
         rotations = []
         extents = []
+        bodies = []
         for p, c, x, y, z, r in self.rows:
             ref = p + ".dat"
             rot = s.rot_xyz(ry=r)
@@ -86,9 +87,13 @@ class Scene:
                 self.meshes[p, c] = Mesh(np.asarray(v, dtype="f4"), colors)
             low, high = s.world_aabb(self.geo, ref, [x, y, z], rot, True)
             extents.append([low, high])
+            bodies.append(
+                s.world_aabb(self.geo, ref, [x, y, z], rot, False) or (low, high)
+            )
         self.model.subs.append(s.Sub("atelier.ldr", lines))
         self.rotation = np.array(rotations, dtype="f4")
         self.positions = np.array([r[2:5] for r in self.rows], dtype="f4")
+        self.bodies = np.array(bodies, dtype="f4")
         self.bounds = np.array(extents, dtype="f4")
         self.centers = self.bounds.mean(axis=1)
         self.center = (

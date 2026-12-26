@@ -1,6 +1,8 @@
 """Orchestration des contrôles. Un module refusé ne remplace jamais le préfixe validé."""
 
 from .export import Assembly
+from .quality import assess, report
+from .scene import Scene
 
 
 class Construction:
@@ -29,6 +31,9 @@ class Construction:
         p = self.proposal
         if not p or not p.ends:
             raise ValueError("Aucun plan à construire.")
+        if not p.frames:
+            progress("Diagnostic des appuis et de l’accessibilité")
+            assess(p, Scene(p.plan))
         if not self.workspace:
             self.workspace = Assembly(p.plan, self.stock, self.output)
         while self.done < len(p.ends):
@@ -45,4 +50,6 @@ class Construction:
             if one and self.done < len(p.ends):
                 return None
         progress("Tous les sous-ensembles sont contrôlés")
-        return self.workspace.publish(p.plan, progress, p.program)
+        return self.workspace.publish(
+            p.plan, progress, p.program, report(p.frames, self.stock, p.plan, p.changes)
+        )
