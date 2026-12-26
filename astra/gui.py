@@ -40,8 +40,9 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .assistant import design
 from .export import is_large, legend
+from .import_dialog import ImportDialog
 from .stock import add, key, read_stock, write_stock
-from .studio import ROOT, api, bricklink
+from .studio import ROOT, api
 
 EXAMPLE = ROOT / "examples" / "maison.csv"
 PROMPT = "Construis une petite maison."
@@ -409,7 +410,15 @@ class Window(QMainWindow):
         )
         if filename:
             try:
-                stock = read_stock(Path(filename), bricklink)
+                path = Path(filename)
+                if path.suffix.lower() == ".xml":
+                    dialog = ImportDialog(self, path)
+                    dialog.finished.connect(dialog.deleteLater)
+                    if not dialog.exec():
+                        return
+                    stock = dialog.stock
+                else:
+                    stock = read_stock(path)
             except (OSError, ValueError, csv.Error) as exc:
                 return self.warn(exc)
             self.reset_set(stock)
@@ -431,10 +440,17 @@ class Window(QMainWindow):
 
     def warn(self, text):
         dialog = QMessageBox(self)
+        dialog.setOption(QMessageBox.Option.DontUseNativeDialog, True)
+        dialog.setIcon(QMessageBox.Icon.Warning)
+        dialog.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+            | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
         dialog.setWindowTitle("Astra")
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setText(str(text))
         dialog.exec()
+        dialog.deleteLater()
 
     def configure(self):
         path = ROOT / "config.json"

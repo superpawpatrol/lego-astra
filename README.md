@@ -1,4 +1,4 @@
-# Astra 1.1.0 · Atelier de construction
+# Astra 1.1.1 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
@@ -76,6 +76,16 @@ Chaque nouveau modèle repart du set initial. Les constructions précédentes re
 - En CSV UTF-8, les colonnes peuvent être séparées par une virgule ou un point-virgule. Utilisez des codes **LDraw**. Le noir vaut 0, le bleu 1, le vert 2, le rouge 4 et le jaune 14. Voir [le CSV exemple](examples/maison.csv).
 - En XML **BrickLink**, utilisez une liste INVENTORY de pièces P, avec ITEMID, COLOR et MINQTY ou QTY. Les couleurs BrickLink ne sont pas les codes LDraw. Astra les convertit via les tables de Studio. Voir [le XML équivalent](examples/maison.xml).
 - Les doublons identiques s’additionnent. Les fichiers dépassant 2 Mo, les quantités non entières ou non positives et les couleurs héritées sont refusés. Les références ou couleurs non vérifiables sont exclues des propositions IA.
+
+### Vérifier un import XML dans Astra 1.1.1
+
+1. Cliquez sur **Importer CSV / XML** et choisissez votre fichier. La fenêtre indique les pièces retenues et les lignes exclues. **Annuler** conserve le set et la construction en cours.
+2. Astra reconnaît les correspondances uniques, les codes identiques et les alias LDraw qui renvoient tous à la même pièce sans changer sa couleur ni sa géométrie. Par exemple, dans la bibliothèque Studio testée, BrickLink `3069` donne `30070.dat` et `3069b.dat`. Le premier fichier déclare le second comme cible de son alias. Astra retient donc `3069b` une seule fois.
+3. Pour une ligne **Variante à choisir**, sélectionnez la ligne puis le code LDraw dans la liste sous le tableau. La miniature dépend des fichiers installés. Le choix s’applique aux lignes de même référence et couleur BrickLink. En cas de doute, laissez la ligne exclue.
+4. Si vous cochez **Mémoriser mes choix**, Astra les conserve après validation dans `correspondances.local.json`, à côté de `config.json`. Ils restent modifiables et sont ignorés si le code disparaît des possibilités. Supprimez ce fichier pour oublier tous vos choix.
+5. **Exporter le rapport CSV** enregistre les codes d’origine, les quantités, les correspondances et les motifs d’exclusion. **Importer uniquement les lignes validées** remplace votre set avec les seules pièces retenues. Sans ligne valide, le bouton reste désactivé. Les contrôles de disponibilité des couleurs et de géométrie avant construction restent actifs.
+
+Pour essayer sans modifier votre inventaire, ouvrez [le fichier de contrôle](examples/import-3069.xml). La bibliothèque testée donne trois pièces retenues, dont deux tuiles 3069, et une ligne volontairement inconnue. Cliquez sur **Annuler**. Pour contrôler le contraste en mode sombre Windows, cliquez sur **Retirer la ligne** sans sélection. L’alerte doit afficher un texte sombre sur fond clair.
 
 ## Résultats et limites
 

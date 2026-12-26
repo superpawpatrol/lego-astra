@@ -38,35 +38,75 @@ def mapping():
     s = api()
     ids = defaultdict(set)
     colors = defaultdict(set)
+    names = {}
     for row in s.load_parts():
+        names[row["ldraw"].lower().removesuffix(".dat")] = row["description"]
         ids[row["bl"].lower()].add(row["ldraw"].lower().removesuffix(".dat"))
     for row in s.load_colors():
         if row["_primary"]:
             colors[row["bricklink_code"]].add(row["ldraw_code"])
-    return ids, colors
+    return ids, colors, names
+
+
+@lru_cache(maxsize=4096)
+def alias_target(part: str):
+    """Uniquement un alias LDraw déclaré, sans transformation ni couleur imposée."""
+    path = api().lib_index().get(part + ".dat")
+    if not path:
+        return None
+    try:
+        if path.stat().st_size > 16384:
+            return None
+        lines = [
+            line.split()
+            for line in path.read_text(encoding="utf-8-sig").splitlines()
+            if line.strip()
+        ]
+    except (OSError, UnicodeError):
+        return None
+    if not any(line[:4] == ["0", "!LDRAW_ORG", "Part", "Alias"] for line in lines):
+        return None
+    body = [line for line in lines if line[0] != "0"]
+    if len(body) == 1 and body[0][:-1] == "1 16 0 0 0 1 0 0 0 1 0 0 0 1".split():
+        return body[0][-1].lower().removesuffix(".dat")
+    return None
+
+
+def options(ref: str, color: str):
+    """Correspondances déclarées par Studio, sans deviner le suffixe."""
+    ids, colors, names = mapping()
+    candidates = ids.get(ref.lower(), set())
+    if not ref or not candidates:
+        raise ValueError("Référence absente du catalogue Studio.")
+    if not color or color == "0" or len(colors.get(color, ())) != 1:
+        raise ValueError("Couleur BrickLink inconnue ou indéterminée.")
+    code = next(iter(colors[color]))
+    if ref.lower() in candidates:
+        candidates = {ref.lower()}
+    elif len(candidates) > 1:
+        targets = {alias_target(p) or p for p in candidates}
+        if len(targets) == 1 and targets <= candidates:
+            candidates = targets
+    return {key(p, code): names[p] for p in sorted(candidates)}
 
 
 def bricklink(ref: str, color: str):
-    ids, colors = mapping()
-    candidates = ids.get(ref.lower(), set())
-    if (
-        not ref
-        or not color
-        or color == "0"
-        or len(colors.get(color, ())) != 1
-        or not candidates
-    ):
+    choices = options(ref, color)
+    if len(choices) > 1:
         raise ValueError(
-            f"Correspondance BrickLink indisponible pour {ref} / {color}. Précisez les codes LDraw en CSV."
+            f"Plusieurs variantes pour {ref}. Choisissez-en une dans l’import XML."
         )
-    if len(candidates) > 1 and ref.lower() not in candidates:
-        raise ValueError(
-            f"Référence BrickLink ambiguë {ref}. Choisissez le code LDraw en CSV."
-        )
-    return key(
-        ref.lower() if ref.lower() in candidates else next(iter(candidates)),
-        next(iter(colors[color])),
+    return next(iter(choices))
+
+
+@lru_cache(maxsize=32)
+def thumbnail(part, color):
+    s = api()
+    model = s.Model(Path("preview.ldr"))
+    model.subs.append(
+        s.Sub("preview.ldr", [s.fmt_line(color, [0, 0, 0], s.rot_xyz(), part + ".dat")])
     )
+    return s.png(s.render_views(model, [(35, 25)], 170, 105))
 
 
 def catalogue(stock: Stock):

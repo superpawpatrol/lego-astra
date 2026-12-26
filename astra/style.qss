@@ -26,3 +26,14 @@ QProgressBar {background:#e6edf1;border:0;border-radius:4px;max-height:8px}
 QProgressBar::chunk {background:#0b917b;border-radius:4px}
 QCheckBox {spacing:8px}
 QSplitter::handle {background:transparent}
+/* Même couple texte/fond lorsque Windows utilise des fenêtres sombres. */
+QDialog, QMessageBox {background-color:#f5f8fa;color:#192f43}
+QDialog QLabel, QMessageBox QLabel, QDialog QCheckBox {background-color:transparent;color:#192f43}
+QDialog QComboBox:disabled {background-color:#eef3f6;color:#30485a}
+QComboBox QAbstractItemView, QToolTip {background-color:#ffffff;color:#192f43;selection-background-color:#d6eeeb;selection-color:#103946}
+QDialog QHeaderView {background-color:#eef3f6}
+QDialog QPushButton:disabled, QDialog QPushButton#accent:disabled {color:#516677}
+QTableCornerButton::section {background:#eef3f6;border:0}
+QDialog QCheckBox::indicator {width:14px;height:14px;border:2px solid #516677;border-radius:4px;background:white}
+QDialog QCheckBox::indicator:checked {background:#067461;border-color:#064a40}
+QDialog QCheckBox:focus {border:1px solid #247aa9}

@@ -26,43 +26,58 @@ def key(part: str, color: str | int) -> Key:
     return ref, int(c)
 
 
-def add(stock: Stock, pair: Key, quantity: str | int):
+def quantity_value(quantity: str | int, current: int = 0) -> int:
     q = str(quantity).strip()
-    if (
-        not re.fullmatch(r"[0-9]{1,6}", q)
-        or int(q) < 1
-        or stock[pair] + int(q) > 999999
-    ):
+    if not re.fullmatch(r"[0-9]{1,6}", q) or int(q) < 1 or current + int(q) > 999999:
         raise ValueError("Quantité cumulée attendue entre 1 et 999 999.")
-    stock[pair] += int(q)
+    return int(q)
+
+
+def add(stock: Stock, pair: Key, quantity: str | int):
+    stock[pair] += quantity_value(quantity, stock[pair])
+
+
+def _read(path: Path) -> str:
+    if path.stat().st_size > 2_000_000:
+        raise ValueError("Fichier trop volumineux (2 Mo maximum).")
+    return path.read_text(encoding="utf-8-sig")
+
+
+def xml_items(path: Path):
+    data = _read(path)
+    try:
+        root = ElementTree.fromstring(data, forbid_dtd=True)
+    except (ElementTree.ParseError, DefusedXmlException) as exc:
+        raise ValueError(
+            "XML incorrect ou contenant une déclaration interdite."
+        ) from exc
+    if root.tag != "INVENTORY":
+        raise ValueError("Utilisez un XML BrickLink INVENTORY.")
+    if not len(root):
+        raise ValueError("Set vide. Ajoutez au moins une pièce.")
+    return root
+
+
+def xml_fields(item):
+    if item.tag != "ITEM" or item.findtext("ITEMTYPE", "P").strip() != "P":
+        raise ValueError("Élément hors format pièce BrickLink.")
+    return (
+        item.findtext("ITEMID", "").strip(),
+        item.findtext("COLOR", "").strip(),
+        item.findtext("MINQTY", item.findtext("QTY", "")).strip(),
+    )
 
 
 def read_stock(path: Path, bricklink: Callable[[str, str], Key] | None = None) -> Stock:
-    if path.stat().st_size > 2_000_000:
-        raise ValueError("Fichier trop volumineux (2 Mo maximum).")
-    data = path.read_text(encoding="utf-8-sig")
     stock = Counter()
     if path.suffix.lower() == ".xml":
-        try:
-            root = ElementTree.fromstring(data, forbid_dtd=True)
-        except (ElementTree.ParseError, DefusedXmlException) as exc:
-            raise ValueError(
-                "XML incorrect ou contenant une déclaration interdite."
-            ) from exc
-        if root.tag != "INVENTORY":
-            raise ValueError("Utilisez un XML BrickLink INVENTORY.")
-        for n, item in enumerate(root, 1):
-            if (
-                item.tag != "ITEM"
-                or item.findtext("ITEMTYPE", "P").strip() != "P"
-                or not bricklink
-            ):
-                raise ValueError(f"Élément {n} hors format pièce BrickLink.")
-            ref = item.findtext("ITEMID", "").strip()
-            color = item.findtext("COLOR", "").strip()
-            qty = item.findtext("MINQTY", item.findtext("QTY", ""))
+        for item in xml_items(path):
+            ref, color, qty = xml_fields(item)
+            if not bricklink:
+                raise ValueError("Conversion BrickLink requise.")
             add(stock, bricklink(ref, color), qty)
     else:
+        data = _read(path)
         sep = ";" if ";" in data.partition("\n")[0] else ","
         rows = csv.reader(StringIO(data), delimiter=sep, strict=True)
         headers = [s.strip().lower() for s in next(rows, [])]
