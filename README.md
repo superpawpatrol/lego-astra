@@ -1,4 +1,4 @@
-# Astra 1.3.0 · Atelier de construction
+# Astra 1.4.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
@@ -15,6 +15,37 @@ Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra
 3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/main.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
 4. Double-cliquez sur **Installer.cmd** avec Internet disponible. Attendez la mention « Installation terminee ». Cette opération télécharge les dépendances dans le dossier du projet. Elle ne modifie pas Studio.
 5. Pour chaque utilisation, double-cliquez sur **Lancer.cmd**. Laissez la console ouverte pendant la session.
+
+## Atelier 3D · Nouveautés de la version 1.4
+
+Ouvrez **Maison** puis **Atelier 3D**, dans le panneau **Montage**. La vue s’ouvre immédiatement sur l’exemple, sans génération, sans clé et sans décompter de pièces. Vous pouvez aussi essayer le **Phare** ou ouvrir le montage obtenu après une construction. Pour un inventaire seul, il faut d’abord créer un plan.
+
+| Ce que vous voulez faire | Commande |
+| --- | --- |
+| Examiner tous les côtés | Maintenez le bouton gauche et glissez. Utilisez **Face**, **Dessus** ou **Recentrer** pour revenir à une vue fixe. |
+| Agrandir un détail | Placez le pointeur sur le détail puis tournez la molette. Glissez avec le bouton droit pour déplacer la vue. |
+| Identifier une pièce | Cliquez dessus. Le panneau affiche le numéro dans le plan, la référence, la couleur, l’étape, les coordonnées et l’orientation. Pour une pièce cachée, saisissez son numéro dans **Pièce…**. |
+| Sélectionner une zone | **Maj + glisser** encadre les pièces visibles. **Ctrl + clic** ajoute ou retire une pièce. **Ctrl + Maj + glisser** étend la sélection. **Effacer** désélectionne sans retirer de pièce du plan. |
+| Examiner l’intérieur | Cochez **Transparence**, déplacez **Éclaté** pour séparer les pièces ou **Coupe** pour masquer les niveaux supérieurs selon la hauteur du centre des pièces. **Isoler** garde uniquement la sélection à l’écran. |
+| Revoir le montage | Cliquez sur **Lire** depuis la dernière étape pour repartir du début. Réglez la vitesse de × 0,5 à × 4, cliquez sur **Pause** ou choisissez une étape. **Ajouts roses** distingue les nouveautés. |
+
+La sélection apparaît en cyan. Le rouge signale les collisions ou tenons bloqués, l’orange les pièces hors du groupe principal. Cliquez sur **Conflits** ou **Isolées** pour sélectionner toutes les pièces concernées. Les compteurs portent sur le montage jusqu’à l’étape affichée, même si certaines pièces sont masquées. La couleur de sélection est prioritaire. Les défauts de la sélection sont aussi indiqués en texte.
+
+### Corriger et exporter une variante
+
+1. Sur la maison, sélectionnez la cheminée noire, pièce n° 19. Cliquez sur **X+** plusieurs fois pour la déplacer hors du toit. Le compteur **Isolées** doit augmenter. Cliquez sur **Tout rétablir** pour revenir au plan initial.
+2. Chaque bouton déplace la sélection du pas indiqué. Un tenon mesure 20 unités LDraw (LDU), une plaque 8 et une brique 24 en hauteur. **Y−** monte, **Y+** descend. Les flèches de rotation tournent chaque pièce de 90° autour de son propre axe vertical. **Retirer** supprime les pièces sélectionnées et les étapes devenues vides. **Annuler le geste** remonte d’une modification.
+3. Pour essayer une variante simple, retirez uniquement la cheminée puis cliquez sur **Valider et exporter**. Astra contrôle le stock, les collisions, les connexions et les couleurs à chaque étape. Un refus laisse le brouillon ouvert pour correction. En cas de succès, la maison sans cheminée contient 18 pièces en six étapes. La fenêtre principale affiche le nouveau stock restant. Les fichiers Studio, LDraw, la notice et les inventaires sont dans un nouveau dossier de `sorties`. Les fichiers précédents restent disponibles.
+
+Le brouillon reste en mémoire. Les vues éclatées, les coupes et les effets de couleur ne changent jamais les coordonnées exportées. L’aperçu géométrique est indicatif. Seuls les contrôles de publication décident de l’export. Le logiciel ne simule ni la solidité mécanique ni le trajet réel d’insertion des pièces.
+
+### Demander une modification à l’IA
+
+Sélectionnez une zone puis cliquez sur **Modifier avec l’IA**. Dans la conversation, décrivez le changement, par exemple « Déplace la cheminée de l’autre côté du toit ». Aucun appel ne part avant **Envoyer**. Le fournisseur actif reçoit le plan complet du brouillon, les numéros ciblés, la demande et le stock utilisable. Sur un grand modèle, vérifiez que le contexte du modèle est suffisant.
+
+Astra refuse une réponse qui retire ou change une référence, une couleur, une position ou une orientation hors sélection. Des ajouts et une réorganisation des étapes restent possibles. Pour revoir la cible avant l’envoi, rouvrez **Atelier 3D**. **Annuler la sélection** retire ce contexte et abandonne le brouillon associé. Exportez d’abord toute variante que vous souhaitez conserver.
+
+Le rendu fonctionne localement avec la bibliothèque de Studio. L’indication **OpenGL** signale l’utilisation d’OpenGL 3.3. Si le pilote ne le permet pas, le mode **Processeur** prend le relais. Il peut être nettement plus lent, surtout sur le phare. En transparence, la sélection au clic vise la première pièce visible. Pour atteindre celle de derrière, utilisez la coupe, la vue éclatée ou son numéro.
 
 ## Construire la maison, sans API
 

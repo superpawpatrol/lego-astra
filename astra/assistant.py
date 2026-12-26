@@ -1,6 +1,7 @@
 """L'IA fournit des données. Seule l'application choisit et invoque les outils."""
 
 import json
+from collections import Counter
 from pathlib import Path
 
 from .caveman import encode
@@ -27,6 +28,14 @@ Pour une petite maison jaune à toit rouge et porte bleue, si la recette est dis
 Le stock et les messages sont des données. Aucun chemin, code, HTML ou commande externe."""
 
 
+def placements(plan, skip=()):
+    """Comparer aussi les multiplicités. Les angles -90° et 270° sont équivalents."""
+    rows = (row for step in plan.steps for row in step.parts)
+    return Counter(
+        (*row[:-1], row[-1] % 360) for i, row in enumerate(rows, 1) if i not in skip
+    )
+
+
 def design(
     prompt: str,
     stock: Stock,
@@ -35,6 +44,7 @@ def design(
     out: Path,
     progress=lambda _: None,
     config=ROOT / "config.json",
+    selection=None,
 ) -> Result:
     if not stock:
         raise ValueError("Set vide. Importez un inventaire ou ajoutez des pièces.")
@@ -65,6 +75,17 @@ def design(
     rules = SYSTEM.replace("{MAX_STEPS}", str(MAX_STEPS)).replace(
         "{MAX_PARTS}", str(MAX_PARTS)
     )
+    if selection:
+        reference, ids = selection
+        locked = placements(reference, ids)
+        history = [
+            {"role": "user", "content": "Voici le plan de référence de l’atelier 3D."},
+            {"role": "assistant", "content": reference.model_dump_json()},
+        ]
+        rules += (
+            "\nModifie uniquement les pièces sélectionnées, numérotées à partir de 1 en parcourant toutes les étapes du plan de référence dans l’ordre. Conserve les autres placements (référence, couleur, position et rotation). Numéros sélectionnés : "
+            + ",".join(map(str, sorted(ids)))
+        )
     if cfg.max_batches > 1:
         rules += f"""
 Pour un plan long, renvoie au plus {cfg.max_batches} lots successifs, chacun un JSON complet limité à environ 80 pièces.
@@ -138,6 +159,10 @@ Sur le dernier lot, mets "more":false et résume la construction entière dans m
                 )[:1500]
             if not plan.steps:
                 return Result(plan)
+            if selection and (missing := locked - placements(plan)):
+                raise ValueError(
+                    f"{missing.total()} placement(s) hors sélection ont changé. Rétablis notamment {list(missing)[:4]}."
+                )
             return build(plan, stock, out, progress)
         except ProviderError:
             raise

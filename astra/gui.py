@@ -13,6 +13,7 @@ from PySide6.QtCore import QEvent, QSize, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -43,11 +44,13 @@ from .assistant import design
 from .collection_ui import CollectionDialog
 from .export import is_large, legend
 from .import_dialog import ImportDialog
+from .plan import house
 from .profiles import PROVIDERS, read_profiles
 from .providers import Config
 from .settings import ConnectionTest, Journal, Settings
 from .stock import add, key, read_stock, write_stock
 from .studio import ROOT, api
+from .tower import lighthouse
 from .usage import record, session, summary
 
 EXAMPLE = ROOT / "examples" / "maison.csv"
@@ -104,9 +107,10 @@ def logo():
 class Worker(QThread):
     progress = Signal(str)
 
-    def __init__(self, *args):
+    def __init__(self, *args, selection=None):
         super().__init__()
         self.args = args
+        self.selection = selection
         self.entries = []
         self.result = None
         self.error = None
@@ -121,7 +125,9 @@ class Worker(QThread):
     def run(self):
         try:
             with session(self.entries):
-                self.result = design(*self.args, progress=self.report)
+                self.result = design(
+                    *self.args, progress=self.report, selection=self.selection
+                )
         except Exception as exc:  # noqa: BLE001 — frontière du fil Qt
             self.error = str(exc)[:1100] or type(exc).__name__
 
@@ -192,6 +198,8 @@ class Window(QMainWindow):
         self.mode.addItems(["Exemple local  ·  sans clé", "Assistant IA"])
         self.mode.currentIndexChanged.connect(self.change_mode)
         chat.addWidget(self.mode)
+        self.unlock = button("", self.clear_selection)
+        chat.addWidget(self.unlock)
         self.chat = QTextBrowser()
         self.chat.setOpenLinks(False)
         chat.addWidget(self.chat, 1)
@@ -212,7 +220,10 @@ class Window(QMainWindow):
         self.jump.setKeyboardTracking(False)
         self.jump.setToolTip("Saisissez un numéro puis appuyez sur Entrée.")
         self.jump.valueChanged.connect(lambda value: self.show_step(value - 1))
-        view.addLayout(row(label("Montage", "heading"), None, self.badge, self.jump))
+        self.open3d = button("Atelier 3D", self.open_workshop)
+        view.addLayout(
+            row(label("Montage", "heading"), None, self.open3d, self.badge, self.jump)
+        )
         self.preview = label("", "preview", True)
         self.preview.setAlignment(CENTER)
         self.preview.setSizePolicy(
@@ -300,7 +311,12 @@ class Window(QMainWindow):
         except ValueError:
             self.note.setText("Vérifiez votre profil dans Configuration IA.")
 
+    def clear_selection(self):
+        self.selection = None
+        self.unlock.hide()
+
     def change_mode(self):
+        self.clear_selection()
         self.history.clear()
         self.chat.clear()
         local = self.mode.currentIndex() == 0
@@ -324,6 +340,8 @@ class Window(QMainWindow):
     def tower_set(self):
         self.mode.setCurrentIndex(0)
         self.reset_set(read_stock(ROOT / "examples/phare.csv"))
+        self.demo = lighthouse()
+        self.open3d.setEnabled(True)
         self.prompt.setPlainText("Construis la tour du phare.")
         self.chat.clear()
         self.say(
@@ -337,6 +355,8 @@ class Window(QMainWindow):
     def reset_set(self, stock, example=False):
         self.stock = stock
         self.from_collection = False
+        self.demo = house() if example else None
+        self.open3d.setEnabled(example)
         self.current = None
         self.change_mode()
         self.refresh()
@@ -594,6 +614,65 @@ class Window(QMainWindow):
                 f"Ouverture impossible. Vérifiez Studio.exe et STUDIO_DIR.\n{exc}"
             )
 
+    def open_workshop(self):
+        from .workshop import Workshop
+
+        plan = self.current.plan if self.current else self.demo
+        if self.selection:
+            plan = self.selection[0]
+        if not plan or self.worker or self.connection:
+            return
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            dialog = Workshop(
+                self,
+                plan,
+                self.index + 1
+                if self.current and not self.selection
+                else len(plan.steps),
+            )
+        except Exception as exc:  # noqa: BLE001 — chargement de la bibliothèque locale
+            error = str(exc)[:600] or type(exc).__name__
+        else:
+            error = None
+        finally:
+            QApplication.restoreOverrideCursor()
+        if error:
+            return self.warn(error)
+        if self.selection:
+            dialog.select(self.selection[1])
+        dialog.exec()
+        if dialog.new_result:
+            self.clear_selection()
+            self.say("Astra", "Nouvelle version exportée depuis l’atelier 3D.")
+            self.history = [
+                {
+                    "role": "user",
+                    "content": "Voici le plan de référence après édition 3D.",
+                },
+                {
+                    "role": "assistant",
+                    "content": dialog.new_result.plan.model_dump_json(),
+                },
+            ]
+            self.show_result(dialog.new_result)
+        elif dialog.selection_ids:
+            self.target_selection(dialog.canvas.scene.plan, dialog.selection_ids)
+        elif self.current and not self.selection and not dialog.stack:
+            self.show_step(dialog.canvas.step - 1)
+        dialog.deleteLater()
+
+    def target_selection(self, plan, ids):
+        self.mode.setCurrentIndex(1)
+        self.selection = (plan, frozenset(ids))
+        self.unlock.setText(f"{len(ids)} pièce(s) ciblée(s)  ·  Annuler la sélection")
+        self.unlock.show()
+        self.say(
+            "Astra",
+            "Décrivez la modification souhaitée. Le prochain envoi inclura le plan 3D complet et la sélection. Les autres placements sont protégés.",
+        )
+        self.prompt.setFocus()
+
     def submit(self):
         if self.connection:
             return
@@ -615,6 +694,7 @@ class Window(QMainWindow):
             self.history.copy(),
             self.mode.currentIndex() == 0,
             self.output,
+            selection=self.selection,
         )
         self.worker.progress.connect(self.status.setText)
         self.worker.finished.connect(self.finished)
@@ -622,6 +702,8 @@ class Window(QMainWindow):
         self.worker.start()
 
     def busy(self, flag):
+        self.open3d.setEnabled(not flag and bool(self.current or self.demo))
+        self.unlock.setEnabled(not flag)
         for w in [
             self.collection,
             self.more,
@@ -655,6 +737,8 @@ class Window(QMainWindow):
             return
         result = job.result
         self.say("Astra", result.plan.message)
+        if self.selection and result.folder:
+            self.history.clear()
         self.history.extend(
             [
                 {"role": "user", "content": self.request},
@@ -665,6 +749,11 @@ class Window(QMainWindow):
         if not result.folder:
             self.status.setText("Réponse sans modification de la maquette.")
             return
+        self.clear_selection()
+        self.show_result(result)
+
+    def show_result(self, result):
+        self.open3d.setEnabled(True)
         self.current = result
         self.refresh()
         self.show_step(len(result.plan.steps) - 1)
