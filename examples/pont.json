@@ -1,0 +1,41 @@
+{
+  "message": "Une passerelle sur deux piles, avec une ouverture de quatre tenons et deux rampes rouges symétriques.",
+  "modules": [
+    {
+      "name": "Plaque de fondation",
+      "operations": [
+        {"op":"foundation", "part":"3036", "color":2, "origin":[0,0,0]}
+      ]
+    },
+    {
+      "name": "Pieds bleus",
+      "operations": [
+        {"op":"build_wall", "color":1, "origin":[-70,-24,0], "length":8, "height":1, "thickness":2, "openings":[[2,0,4,1]]}
+      ]
+    },
+    {
+      "name": "Piles jaunes et tablier",
+      "operations": [
+        {"op":"arch", "color":14, "origin":[-70,-48,0], "length":8, "height":2, "thickness":2, "openings":[[2,0,4,1]]}
+      ]
+    },
+    {
+      "name": "Rampe gauche",
+      "operations": [
+        {"op":"decoration", "part":"3039", "color":4, "origin":[-50,-96,0], "ry":90}
+      ]
+    },
+    {
+      "name": "Rampe droite par symétrie",
+      "operations": [
+        {"op":"copy", "source":4, "mirror":"x"}
+      ]
+    },
+    {
+      "name": "Renfort central",
+      "operations": [
+        {"op":"beam", "part":"3001", "color":4, "origin":[0,-96,0]}
+      ]
+    }
+  ]
+}

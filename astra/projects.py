@@ -19,6 +19,7 @@ from pydantic import (
 
 from . import __version__
 from .assistant import placements
+from .operations import Blueprint
 from .plan import MAX_PARTS, MAX_STEPS, Plan
 from .stock import Stock, add, check_stock, key, write_stock
 
@@ -46,6 +47,7 @@ class Group(Record):
 class State(Record):
     inventory: list[tuple[str, int, int]] = Field(max_length=100000)
     plan: Plan | None = None
+    program: Blueprint | None = None
     step: int = Field(default=1, ge=1, le=MAX_STEPS)
     highlight: bool = False
     assistant: bool = True
@@ -84,6 +86,8 @@ class State(Record):
                 if not plan.steps:
                     raise ValueError("Plan sans étape.")
                 check_stock(stock, plan.usage())
+        if self.program and (not self.plan or not self.program.modules):
+            raise ValueError("Programme sans maquette.")
         if self.example and self.plan:
             raise ValueError("Le projet mélange exemple et maquette.")
         if self.groups:
@@ -106,7 +110,7 @@ class Revision(Record):
 
 
 class Project(Record):
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 2
     application: str = Field(default=__version__, max_length=32)
     name: Name = "Mon projet"
     versions: list[Revision] = Field(default_factory=list, max_length=1000)

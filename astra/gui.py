@@ -211,8 +211,12 @@ class Window(QMainWindow):
         self.prompt.setPlaceholderText("Décrivez un objet ou une modification…")
         self.prompt.setFixedHeight(92)
         chat.addWidget(self.prompt)
-        self.send = button("Envoyer", self.submit, True)
-        chat.addWidget(self.send)
+        self.send = button("Envoyer", self.submit)
+        self.architect = button("Architecte V2", self.open_designer, True)
+        self.architect.setToolTip(
+            "Proposer un plan paramétrique et valider avant le montage. Les modifications ciblées utilisent Envoyer."
+        )
+        chat.addLayout(row(self.send, self.architect))
         self.note = label("Aucun appel à une API.", wrap=True)
         chat.addWidget(self.note)
 
@@ -663,6 +667,34 @@ class Window(QMainWindow):
                 f"Ouverture impossible. Vérifiez Studio.exe et STUDIO_DIR.\n{exc}"
             )
 
+    def open_designer(self):
+        from .designer import Designer
+
+        if self.worker or self.connection:
+            return
+        if self.selection:
+            return self.warn(
+                "Utilisez Envoyer pour la sélection 3D ou annulez la sélection avant une nouvelle conception."
+            )
+        if not self.stock:
+            return self.warn("Set vide. Importez un inventaire avant de concevoir.")
+        dialog = Designer(self)
+        dialog.exec()
+        result = dialog.result
+        if result:
+            proposal = dialog.flow.proposal
+            self.say("Vous", dialog.request)
+            self.say("Astra", result.plan.message)
+            self.history = [
+                {"role": "user", "content": dialog.request},
+                {"role": "assistant", "content": result.plan.model_dump_json()},
+            ]
+            self.prompt.clear()
+            self.sessions.groups = proposal.groups
+            self.sessions.program = proposal.program
+            self.show_result(result, "Architecte V2")
+        dialog.deleteLater()
+
     def open_workshop(self):
         from .workshop import Workshop
 
@@ -704,6 +736,7 @@ class Window(QMainWindow):
                     "content": dialog.new_result.plan.model_dump_json(),
                 },
             ]
+            self.sessions.program = None
             self.sessions.groups = dialog.groups
             self.show_result(dialog.new_result, "Modification 3D")
         elif dialog.selection_ids:
@@ -756,6 +789,7 @@ class Window(QMainWindow):
         self.unlock.setEnabled(not flag)
         for w in [
             self.projects_button,
+            self.architect,
             self.collection,
             self.more,
             self.less,
@@ -801,6 +835,7 @@ class Window(QMainWindow):
             self.status.setText("Réponse sans modification de la maquette.")
             return
         self.clear_selection()
+        self.sessions.program = None
         self.sessions.groups = reassign(
             self.sessions.groups,
             self.current.plan if self.current else None,

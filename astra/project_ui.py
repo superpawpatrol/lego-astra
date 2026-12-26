@@ -96,6 +96,7 @@ class Sessions(QObject):
         )
         self.name = "Mon projet"
         self.versions = []
+        self.program = None
         self.groups = []
         self.messages = []
         self.pending = False
@@ -134,6 +135,7 @@ class Sessions(QObject):
                 for a, b in zip(w.history[::2], w.history[1::2], strict=True)
             ],
             groups=self.groups.copy(),
+            program=self.program,
             draft=w.selection[0] if w.selection else None,
             target=sorted(w.selection[1]) if w.selection else [],
         )
@@ -179,6 +181,7 @@ class Sessions(QObject):
             self.name = book.name
             self.versions = book.versions
             state = book.current
+            self.program = state.program
             self.groups = state.groups.copy()
             with QSignalBlocker(w.mode), QSignalBlocker(w.highlight):
                 w.mode.setCurrentIndex(int(state.assistant))
