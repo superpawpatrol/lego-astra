@@ -105,7 +105,7 @@ class Case(unittest.TestCase):
             )
 
         client = httpx.Client(transport=httpx.MockTransport(respond))
-        with patch("astra.assistant.httpx.Client", return_value=client):
+        with patch("astra.providers.httpx.Client", return_value=client):
             self.assertEqual(complete(Config.load(self.cfg), []), "OK")
 
     @patch(

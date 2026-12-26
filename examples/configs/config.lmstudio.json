@@ -1,0 +1,11 @@
+{
+  "provider": "lmstudio",
+  "base_url": "http://127.0.0.1:1234/v1",
+  "model": "auto",
+  "api_key": "",
+  "max_tokens": 8192,
+  "timeout_seconds": 1800,
+  "max_batches": 20,
+  "attempts": 3,
+  "caveman": true
+}

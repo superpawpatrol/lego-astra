@@ -7,14 +7,16 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from .stock import Stock, key
 
-Coord = Annotated[StrictInt, Field(ge=-5000, le=5000)]
+MAX_PARTS = 1200
+MAX_STEPS = 200
+Coord = Annotated[StrictInt, Field(ge=-100000, le=100000)]
 Row = tuple[str, StrictInt, Coord, Coord, Coord, StrictInt]
 
 
 class Step(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     label: str = Field(min_length=1, max_length=150)
-    parts: list[Row] = Field(min_length=1, max_length=200)
+    parts: list[Row] = Field(min_length=1, max_length=MAX_PARTS)
 
     @model_validator(mode="after")
     def normalize(self):
@@ -37,14 +39,21 @@ class Step(BaseModel):
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=1500)
-    steps: list[Step] = Field(max_length=40)
+    steps: list[Step] = Field(max_length=MAX_STEPS)
+
+    @model_validator(mode="after")
+    def check_size(self):
+        if len(self.steps) > MAX_STEPS:
+            raise ValueError(f"Limite de {MAX_STEPS} étapes.")
+        if sum(len(step.parts) for step in self.steps) > MAX_PARTS:
+            raise ValueError(f"Limite de {MAX_PARTS} pièces par maquette.")
+        return self
 
     def usage(self) -> Stock:
+        self.check_size()
         used = Counter()
         for step in self.steps:
             used.update(step.usage())
-        if used.total() > 200:
-            raise ValueError("Limite de 200 pièces par maquette. Simplifiez le modèle.")
         return used
 
 

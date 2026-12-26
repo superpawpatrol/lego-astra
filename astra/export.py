@@ -10,6 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .plan import Plan
+from .render import render_book
 from .stock import Stock, check_stock, write_stock
 from .studio import api, audit
 
@@ -34,14 +35,22 @@ def legend(s, step):
 
 def manual(s, plan: Plan, folder: Path):
     cards = []
+    large = is_large(plan)
+    nav = ""
+    if large:
+        links = "".join(
+            f'<a href="#etape-{i}">{i}</a>'
+            for i in [1, *range(10, len(plan.steps) + 1, 10)]
+        )
+        nav = f'<nav aria-label="Aller à une étape">Accès rapide {links}</nav>'
     for i, step in enumerate(plan.steps, 1):
         parts = "".join(f"<li>{escape(label)}</li>" for label in legend(s, step))
         cards.append(f"""<section id="etape-{i}">
         <div><small>ÉTAPE {i:02} / {len(plan.steps):02}</small>
         <h2>{escape(step.label)}</h2><h3>Pièces à ajouter</h3><ul>{parts}</ul>
-        <p>Les ajouts apparaissent en rose sur la vue de repérage.</p></div>
-        <figure><img alt="Étape {i}, couleurs réelles" src="etape-{i:02}.png">
-        <img alt="Ajouts en rose" src="ajouts-{i:02}.png"></figure></section>""")
+        <p>Les ajouts visibles apparaissent en rose sur la vue {"du dessus" if large else "de repérage"}.</p></div>
+        <figure><img loading="lazy" alt="Étape {i}, couleurs réelles" src="etape-{i:02}.png">
+        <img loading="lazy" alt="Ajouts en rose" src="ajouts-{i:02}.png"></figure></section>""")
     html = (
         """<!doctype html><html lang="fr"><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -54,6 +63,9 @@ def manual(s, plan: Plan, folder: Path):
     h2{line-height:1.28;margin:10px 0 25px}h3{font-size:16px;margin-bottom:8px}ul{padding:0;list-style:none}
     li{border-top:1px solid #dfe5ec;padding:8px 0;font-weight:600}p{font-size:15px}
     figure{margin:0}img{border-radius:12px;width:100%;display:block}img+img{width:53%;margin:12px auto}
+    nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px}
+    nav a{padding:.25em .6em;background:white;color:#06715d;border-radius:6px}
+    @media print{nav{display:none}}
     @media(max-width:680px){section{display:block}}
     @page{size:A4;margin:12mm}@media print{body{padding:0;background:white;font-size:12pt}header{color:#123;background:white}
     header small{color:#123}section{break-inside:avoid;break-after:page;padding:0;display:grid}
@@ -61,10 +73,15 @@ def manual(s, plan: Plan, folder: Path):
     </style><header><small>ASTRA &nbsp; / &nbsp; NOTICE DE MONTAGE</small>
     """
         + f"<h1>{plan.usage().total()} pièces · {len(cards)} étapes</h1><p>{escape(plan.message)}</p></header>"
+        + nav
         + "".join(cards)
         + "</html>"
     )
     (folder / "notice.html").write_text(html, encoding="utf-8")
+
+
+def is_large(plan: Plan) -> bool:
+    return len(plan.steps) > 40 or plan.usage().total() > 200
 
 
 def build(plan: Plan, stock: Stock, out: Path, progress=lambda _: None) -> Result:
@@ -78,7 +95,8 @@ def build(plan: Plan, stock: Stock, out: Path, progress=lambda _: None) -> Resul
     with tempfile.TemporaryDirectory(dir=out, prefix=".travail-") as tmp:
         folder = Path(tmp) / "export"
         folder.mkdir()
-        work = Path(tmp) / "modele.io"
+        large = is_large(plan)
+        work = Path(tmp) / ("modele.ldr" if large else "modele.io")
         s.create_model(str(work), name="Astra", author="Astra")
         cumulative = Counter()
         reports = []
@@ -90,6 +108,8 @@ def build(plan: Plan, stock: Stock, out: Path, progress=lambda _: None) -> Resul
                 reports.append(audit(s, work, cumulative, stock))
             except ValueError as exc:
                 raise ValueError(f"Étape {i} — {exc}") from exc
+            if large:
+                continue
             for stem, ids in [("etape", None), ("ajouts", added["ids"])]:
                 image = s.render_model(
                     str(work), width=920, height=660, highlight_ids=ids
@@ -97,21 +117,37 @@ def build(plan: Plan, stock: Stock, out: Path, progress=lambda _: None) -> Resul
                 (folder / f"{stem}-{i:02}.png").write_bytes(image.data)
         progress("Vérification des fichiers Studio et LDraw")
         ldr = Path(tmp) / "modele.ldr"
-        s.convert_model(str(work), str(ldr))
-        ldr_report = audit(s, ldr, used, stock)
-        work.replace(folder / work.name)
+        studio = Path(tmp) / "modele.io"
+        if large:
+            ldr_report = reports[-1]
+            s.convert_model(str(ldr), str(studio))
+            final_io = audit(s, studio, used, stock)
+            render_book(s, ldr, folder, progress)
+        else:
+            s.convert_model(str(work), str(ldr))
+            ldr_report = audit(s, ldr, used, stock)
+            final_io = reports[-1]
+        studio.replace(folder / studio.name)
         ldr.replace(folder / ldr.name)
         for file, items in [("utilisees", used), ("restantes", left), ("set", stock)]:
             write_stock(folder / f"{file}.csv", items)
         manual(s, plan, folder)
         (folder / "controles.json").write_text(
             json.dumps(
-                {"io": reports, "ldr": ldr_report}, indent=2, ensure_ascii=False
+                {
+                    "io": reports if not large else [final_io],
+                    "ldr": ldr_report,
+                    "etapes": reports,
+                    "format_etapes": "ldr" if large else "io",
+                },
+                indent=2,
+                ensure_ascii=False,
             ),
             encoding="utf-8",
         )
         (folder / "plan.json").write_text(
             plan.model_dump_json(indent=2), encoding="utf-8"
         )
+        progress("Publication de la notice et des maquettes")
         folder.rename(out / name)
     return Result(plan, out / name)

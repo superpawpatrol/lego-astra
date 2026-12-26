@@ -37,8 +37,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import __version__
 from .assistant import design
-from .export import legend
+from .export import is_large, legend
 from .stock import add, key, read_stock, write_stock
 from .studio import ROOT, api, bricklink
 
@@ -102,9 +103,16 @@ class Worker(QThread):
         self.result = None
         self.error = None
 
+    def report(self, message):
+        if self.isInterruptionRequested():
+            raise InterruptedError(
+                "Traitement annulé. Le dernier export reste disponible."
+            )
+        self.progress.emit(message)
+
     def run(self):
         try:
-            self.result = design(*self.args, progress=self.progress.emit)
+            self.result = design(*self.args, progress=self.report)
         except Exception as exc:  # noqa: BLE001 — frontière du fil Qt
             self.error = str(exc)[:1100] or type(exc).__name__
 
@@ -113,7 +121,7 @@ class Window(QMainWindow):
     def __init__(self, output=ROOT / "sorties"):
         super().__init__()
         self.output = output
-        self.setWindowTitle("Astra  ·  Atelier de construction")
+        self.setWindowTitle(f"Astra {__version__}  ·  Atelier de construction")
         self.setWindowIcon(QIcon(logo()))
         self.resize(1290, 790)
         self.setMinimumSize(1040, 660)
@@ -179,7 +187,13 @@ class Window(QMainWindow):
 
         view = panel(44)
         self.badge = label("Exemple", "tag")
-        view.addLayout(row(label("Montage", "heading"), None, self.badge))
+        self.jump = QSpinBox()
+        self.jump.setAccessibleName("Accéder à une étape")
+        self.jump.setPrefix("Étape ")
+        self.jump.setKeyboardTracking(False)
+        self.jump.setToolTip("Saisissez un numéro puis appuyez sur Entrée.")
+        self.jump.valueChanged.connect(lambda value: self.show_step(value - 1))
+        view.addLayout(row(label("Montage", "heading"), None, self.badge, self.jump))
         self.preview = label("", "preview", True)
         self.preview.setAlignment(CENTER)
         self.preview.setSizePolicy(
@@ -234,11 +248,13 @@ class Window(QMainWindow):
         self.less = button("Retirer la ligne", self.remove)
         self.load = button("Importer CSV / XML", self.import_file)
         self.save = button("Enregistrer", self.save_file)
-        self.example = button("Set exemple", self.example_set)
+        self.example = button("Maison", self.example_set)
+        self.tower = button("Phare · 1 200 pièces", self.tower_set)
         self.empty = button("Set vide", self.clear_set)
         inv.addLayout(row(self.more, self.less))
         inv.addLayout(row(self.load, self.save))
         inv.addLayout(row(self.example, self.empty))
+        inv.addWidget(self.tower)
         self.status = label("")
         layout.addLayout(row(label("  "), self.status, None))
         self.example_set()
@@ -275,11 +291,26 @@ class Window(QMainWindow):
         self.mode.setCurrentIndex(0)
         self.reset_set(read_stock(EXAMPLE), True)
 
+    def tower_set(self):
+        self.mode.setCurrentIndex(0)
+        self.reset_set(read_stock(ROOT / "examples/phare.csv"))
+        self.prompt.setPlainText("Construis la tour du phare.")
+        self.chat.clear()
+        self.say(
+            "Astra",
+            "Le phare comprend 1 200 briques et 200 étapes. Prévoyez plusieurs minutes pour les contrôles et les images.",
+        )
+        self.instruction.setText("La tour du phare")
+        self.parts.setText("40 rangs · 1 200 pièces · 200 étapes")
+        self.preview.setText("Envoyez la demande pour lancer la construction.")
+
     def reset_set(self, stock, example=False):
         self.stock = stock
         self.current = None
         self.change_mode()
         self.refresh()
+        self.jump.hide()
+        self.badge.show()
         self.badge.setText("Exemple" if example else "En attente")
         self.image = QPixmap(str(EXAMPLE.with_suffix(".png"))) if example else QPixmap()
         self.scale_preview()
@@ -436,6 +467,11 @@ class Window(QMainWindow):
 
     def submit(self):
         if self.worker:
+            self.worker.requestInterruption()
+            self.send.setEnabled(False)
+            self.status.setText(
+                "Arrêt demandé à la prochaine étape ou après la réponse du fournisseur."
+            )
             return
         self.request = self.prompt.toPlainText().strip()
         if not self.request or len(self.request) > 4000:
@@ -461,14 +497,15 @@ class Window(QMainWindow):
             self.load,
             self.save,
             self.example,
+            self.tower,
             self.empty,
             self.prompt,
-            self.send,
             self.mode,
             self.settings,
         ]:
             w.setEnabled(not flag)
-        self.send.setText("Construction en cours…" if flag else "Envoyer")
+        self.send.setEnabled(True)
+        self.send.setText("Annuler" if flag else "Envoyer")
 
     def finished(self):
         job = self.worker
@@ -505,8 +542,22 @@ class Window(QMainWindow):
     def show_step(self, index):
         if not self.current:
             return
-        self.index = index
         steps = self.current.plan.steps
+        if not 0 <= index < len(steps):
+            return
+        self.index = index
+        self.jump.blockSignals(True)
+        self.jump.setRange(1, len(steps))
+        self.jump.setSuffix(f" / {len(steps)}")
+        self.jump.setValue(index + 1)
+        self.jump.blockSignals(False)
+        self.badge.hide()
+        self.jump.show()
+        self.highlight.setToolTip(
+            "Vue du dessus, ajouts visibles en rose"
+            if is_large(self.current.plan)
+            else "Ajouts visibles en rose"
+        )
         step = steps[index]
         self.prev.setEnabled(index > 0)
         self.next.setEnabled(index < len(steps) - 1)

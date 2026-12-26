@@ -1,87 +1,15 @@
 """L'IA fournit des données. Seule l'application choisit et invoque les outils."""
 
 import json
-import os
 from pathlib import Path
-from urllib.parse import urlsplit
-
-import httpx
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
 from .caveman import encode
 from .export import Result, build
-from .plan import Plan, house
+from .plan import MAX_PARTS, MAX_STEPS, Plan, house
+from .providers import Config, ProviderError, complete
 from .stock import Stock, check_stock
 from .studio import ROOT, catalogue
-
-
-class Config(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    base_url: str
-    model: str
-    api_key: SecretStr = SecretStr("")
-    caveman: bool = True
-    attempts: int = Field(default=3, ge=1, le=5)
-
-    @classmethod
-    def load(cls, path: Path):
-        try:
-            cfg = cls.model_validate_json(path.read_bytes())
-            u = urlsplit(cfg.base_url)
-            local = u.hostname in ("localhost", "127.0.0.1", "::1")
-            if (
-                not u.hostname
-                or u.username
-                or u.password
-                or u.query
-                or u.fragment
-                or not (u.scheme == "https" or local and u.scheme == "http")
-            ):
-                raise ValueError
-        except (ValueError, OSError) as exc:
-            raise ValueError(
-                "Vérifiez config.json et l’adresse HTTPS du fournisseur ou HTTP locale."
-            ) from exc
-        if not cfg.model.strip():
-            raise ValueError(
-                "Indiquez le modèle dans config.json ou sélectionnez Exemple local."
-            )
-        if not cfg.api_key.get_secret_value() and not local:
-            cfg.api_key = SecretStr(os.getenv("ASTRA_API_KEY", ""))
-            if not cfg.api_key.get_secret_value():
-                raise ValueError(
-                    "Clé API absente. Renseignez api_key dans config.json ou ASTRA_API_KEY."
-                )
-        return cfg
-
-
-def complete(cfg: Config, messages: list[dict]) -> str:
-    headers = {}
-    if token := cfg.api_key.get_secret_value():
-        headers["Authorization"] = "Bearer " + token
-    try:
-        with httpx.Client(
-            timeout=120, trust_env=False, follow_redirects=False
-        ) as client:
-            response = client.post(
-                cfg.base_url.rstrip("/") + "/chat/completions",
-                headers=headers,
-                json={"model": cfg.model, "messages": messages, "stream": False},
-            )
-            response.raise_for_status()
-            text = response.json()["choices"][0]["message"]["content"]
-            if not isinstance(text, str) or len(text) > 100000:
-                raise ValueError
-            return text
-    except httpx.HTTPStatusError as exc:
-        raise ValueError(
-            f"Réponse HTTP {exc.response.status_code}. Vérifiez l’adresse, la clé, le modèle et le quota."
-        ) from None
-    except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError) as exc:
-        raise ValueError(
-            "Fournisseur injoignable ou réponse incompatible avec Chat Completions."
-        ) from exc
-
+from .tower import lighthouse
 
 SYSTEM = """Tu es le concepteur LEGO de l'atelier Astra. Réponds uniquement en JSON valide, sans Markdown.
 Pour une construction, renvoie le modèle entier, même après modification. Syntaxe stricte :
@@ -90,7 +18,7 @@ Chaque ligne est [référence LDraw chaîne,couleur entière,x,y,z,rotationY]. C
 Tu pilotes add_parts, une étape par appel. Vérifie le stock cumulé par couple part/color, jamais plus que qty.
 Les bornes fournies sont locales hors tenons, avant rotation. Y positif vers le bas. Face avant -Z. Pas 20 LDU, brique 24, plaque 8.
 Centre du dessus de la base en (0,0,0). Une brique standard directement dessus a y=-24. Aligne les tenons selon la parité des tailles.
-Sur 3039 la partie haute est en z=0, bord bas vers -Z. Ne laisse aucune pièce libre à la fin de chaque étape. 40 étapes, 200 pièces maximum.
+Sur 3039 la partie haute est en z=0, bord bas vers -Z. Ne laisse aucune pièce libre à la fin de chaque étape. {MAX_STEPS} étapes, {MAX_PARTS} pièces maximum.
 Si la demande exacte est irréalisable, explique la limite et propose la variante réalisable la plus proche avec son plan.
 Pour une question ou si aucun plan raisonnable n'est possible, explique et propose une alternative avec steps vide.
 Ne prétends jamais qu'un contrôle a réussi. Le logiciel vérifie le plan et te renvoie les défauts.
@@ -112,27 +40,39 @@ def design(
     if not prompt.strip():
         raise ValueError("Décrivez votre construction.")
     if local:
-        if "maison" not in prompt.lower():
+        if "phare" in prompt.lower():
+            plan = lighthouse()
+        elif "maison" in prompt.lower():
+            plan = house()
+        else:
             raise ValueError(
-                "L’exemple local construit uniquement la maison. Pour une création libre, choisissez Assistant IA."
+                "L’exemple local construit la maison et le phare. Pour une création libre, choisissez Assistant IA."
             )
         try:
-            check_stock(stock, house().usage())
+            check_stock(stock, plan.usage())
         except ValueError as exc:
             raise ValueError(
                 f"{exc}. Chargez l’exemple ou demandez une variante à l’IA."
             ) from exc
-        return build(house(), stock, out, progress)
+        return build(plan, stock, out, progress)
     cfg = Config.load(config)
     progress("Lecture des dimensions et des couleurs Studio")
     rows, excluded = catalogue(stock)
     usable = {(row["part"], row["color"]): row["qty"] for row in rows}
     data, mode = encode(rows, cfg.caveman)
     recipe = "indisponible" if house().usage() - Stock(usable) else "disponible"
+    rules = SYSTEM.replace("{MAX_STEPS}", str(MAX_STEPS)).replace(
+        "{MAX_PARTS}", str(MAX_PARTS)
+    )
+    if cfg.max_batches > 1:
+        rules += f"""
+Pour un plan long, renvoie au plus {cfg.max_batches} lots successifs, chacun un JSON complet limité à environ 80 pièces.
+Ajoute "more":true à la racine pour demander le lot suivant. Renvoie uniquement les étapes nouvelles à chaque suite.
+Sur le dernier lot, mets "more":false et résume la construction entière dans message."""
     base = [
         {
             "role": "system",
-            "content": SYSTEM + f"\nRecette maison {recipe}. Stock {mode} :\n" + data,
+            "content": rules + f"\nRecette maison {recipe}. Stock {mode} :\n" + data,
         },
         *history[-6:],
         {"role": "user", "content": prompt},
@@ -140,29 +80,67 @@ def design(
     retry = []
     for i in range(cfg.attempts):
         progress(f"{mode}  ·  Proposition {i + 1}/{cfg.attempts}")
-        answer = complete(cfg, base + retry)
+        answer = ""
+        accepted = []
+        continuation = []
         try:
-            obj = json.loads(answer)
-            plan = (
-                house() if obj == {"template": "maison"} else Plan.model_validate(obj)
-            )
+            for batch in range(cfg.max_batches):
+                if batch:
+                    progress(
+                        f"Lot {batch + 1}/{cfg.max_batches} · {len(accepted)} étapes proposées"
+                    )
+                answer = complete(cfg, base + retry + continuation)
+                obj = json.loads(answer)
+                more = obj.pop("more", False) if isinstance(obj, dict) else False
+                if type(more) is not bool:
+                    raise ValueError("more doit être un booléen.")
+                if obj == {"template": "maison"} and not accepted and not more:
+                    plan = house()
+                else:
+                    part = Plan.model_validate(obj)
+                    if not part.steps and (more or accepted):
+                        raise ValueError("Lot sans étape.")
+                    plan = Plan(message=part.message, steps=accepted + part.steps)
+                left = check_stock(Stock(usable), plan.usage())
+                if not more:
+                    break
+                if (
+                    batch + 1 == cfg.max_batches
+                    or len(plan.steps) >= MAX_STEPS
+                    or plan.usage().total() >= MAX_PARTS
+                    or not left
+                ):
+                    raise ValueError(
+                        "Plan inachevé. Limite de lots, pièces ou étapes atteinte."
+                    )
+                accepted = plan.steps
+                remaining = [[p, c, n] for (p, c), n in left.items()]
+                continuation = [
+                    {"role": "assistant", "content": answer},
+                    {
+                        "role": "user",
+                        "content": f"Continue après l’étape {len(accepted)} sans la répéter. Déjà {plan.usage().total()} pièces. "
+                        f"Encore {cfg.max_batches - batch - 1} lot(s) maximum. Stock restant [pièce,couleur,quantité] : {json.dumps(remaining)}",
+                    },
+                ]
             if excluded:
                 plan.message = (
                     plan.message[:1200]
                     + "\nÉcartées par Studio : "
                     + ", ".join(excluded[:12])
-                )
+                )[:1500]
             if not plan.steps:
                 return Result(plan)
-            check_stock(Stock(usable), plan.usage())
             return build(plan, stock, out, progress)
-        except (ValueError, ValidationError) as exc:
+        except ProviderError:
+            raise
+        except ValueError as exc:
             reason = str(exc)[:900]
             retry = [
                 {"role": "assistant", "content": answer[:20000]},
                 {
                     "role": "user",
-                    "content": "Plan refusé. Corrige intégralement ou explique une variante plus simple. "
+                    "content": "Plan refusé. Repars de la première étape, corrige intégralement ou explique une variante plus simple. "
                     + reason,
                 },
             ]

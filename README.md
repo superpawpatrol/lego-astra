@@ -1,8 +1,12 @@
-# Astra · Atelier de construction
+# Astra 1.1.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
 ![Petite maison générée avec le set exemple](examples/maison.png)
+
+## Mettre à jour Astra
+
+Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/main.zip) dans un nouveau dossier. Copiez votre ancien fichier `config.json` si vous souhaitez le conserver. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
 
 ## Première installation sur Windows 10 ou 11 en 64 bits
 
@@ -20,25 +24,50 @@ Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous po
 4. Cliquez sur **Notice** pour lire le guide dans votre navigateur. Pour un PDF, choisissez **Ctrl + P**, puis **Enregistrer au format PDF**. Conservez les images PNG dans le même dossier que la notice.
 5. Cliquez sur **Ouvrir dans Studio**. Vérifiez la présence des sept étapes dans Studio. Le bouton **Dossier** affiche aussi le fichier LDraw et les listes de pièces.
 
-## Créer librement avec l’IA
+## Essayer les 1 200 pièces sans clé
 
-Cliquez sur **Configuration IA**. Si Windows le demande, choisissez le Bloc-notes pour ouvrir le fichier local `config.json`. Modifiez uniquement les valeurs entre guillemets, puis enregistrez. Les paramètres sont relus à chaque envoi. Un fournisseur compatible avec **Chat Completions** et les réponses JSON en texte est nécessaire.
+Dans **Mon set**, cliquez sur **Phare · 1 200 pièces** puis **Envoyer**. Ce bouton remplace le set courant. Sauvegardez vos saisies au préalable. Vous obtiendrez une tour creuse à rayures, sur une emprise de 16 × 16 tenons. Les 40 rangs utilisent 480 briques blanches, 480 rouges, 150 noires et 90 jaunes de référence 3004. Il ne reste aucune pièce. [Voir le set](examples/phare.csv).
 
-Pour travailler entièrement en local avec un serveur déjà lancé sur votre PC, par exemple llama.cpp, adaptez le nom du modèle et le port.
+Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoyez plusieurs minutes. Saisissez un numéro dans le champ **Étape** puis appuyez sur **Entrée** pour accéder directement à une étape. La case **Ajouts en rose** affiche une vue du dessus sur les grands plans. Le bouton **Annuler** demande l’arrêt au prochain point de progression. Un appel IA en cours peut encore se terminer et être facturé.
 
-```json
-{
-  "base_url": "http://127.0.0.1:8080/v1",
-  "model": "nom-du-modele-charge",
-  "api_key": "",
-  "caveman": true,
-  "attempts": 3
-}
-```
+## Choisir une IA
 
-Pour une API distante, utilisez son adresse HTTPS de base, son identifiant de modèle et sa clé. Astra ajoute automatiquement `/chat/completions`. La variable d’environnement `ASTRA_API_KEY` peut remplacer une clé distante vide. La clé inscrite dans le fichier reste en clair. Ne partagez jamais ce fichier. Le modèle distant reçoit la demande, le stock admissible et ses dimensions, les trois derniers échanges et, en cas de correction, la proposition refusée et son diagnostic. Chaque essai peut être facturé par votre fournisseur. Aucun autre abonnement n’est requis.
+1. Lancez Astra et cliquez sur **Configuration IA**. Le Bloc-notes ouvre le fichier personnel `config.json` à la racine du dossier.
+2. Dans `examples\configs`, ouvrez le profil de votre choix avec le Bloc-notes. Copiez tout son contenu dans `config.json`, en remplaçant le contenu précédent. Ne juxtaposez pas plusieurs profils.
+3. Renseignez la clé si nécessaire, enregistrez puis choisissez **Assistant IA**. Le fichier est relu à chaque envoi. Si vous changez de fournisseur, passez d’abord par **Exemple local** pour effacer le contexte de la discussion précédente.
+4. Commencez par un petit essai, par exemple « Construis une tour de trois briques avec mon set ». Demandez ensuite une modification. La fenêtre indique si le plan a passé les contrôles.
 
-Sélectionnez **Assistant IA**, puis envoyez par exemple « Construis un petit phare avec un socle large ». Vous pouvez demander une modification ou une variante. Chaque nouveau plan remplace le modèle actif et repart du set initial. Les constructions précédentes restent dans leurs propres dossiers. Pour assembler un deuxième objet uniquement avec les pièces non utilisées, importez le fichier des pièces restantes. Changer de mode ou de set réinitialise la discussion.
+| Profil à copier | Modèle | Clé si le champ `api_key` est vide |
+| --- | --- | --- |
+| [LM Studio](examples/configs/config.lmstudio.json) | `auto` ou l’identifiant exact du modèle local | Facultative, variable `LM_API_TOKEN` |
+| [OpenRouter](examples/configs/config.openrouter.json) | `anthropic/claude-opus-5.6` ou un autre identifiant OpenRouter | `OPENROUTER_API_KEY` |
+| [Anthropic direct](examples/configs/config.anthropic.json) | `claude-opus-5-6` | `ANTHROPIC_API_KEY` |
+
+### LM Studio sur le même PC
+
+Chargez un modèle de conversation dans LM Studio et démarrez son serveur local dans l’onglet Developer. Ouvrez [la liste des modèles](http://127.0.0.1:1234/v1/models). Si la liste contient un seul identifiant, le réglage `auto` convient. Sinon, remplacez `auto` par l’identifiant `id` du modèle de conversation, en conservant les guillemets. Adaptez le port 1234 si nécessaire. Pour un serveur avec authentification, renseignez son jeton. L’adresse de ce profil doit rester locale.
+
+Ce profil autorise jusqu’à 20 lots par tentative et 8 192 jetons de sortie par lot. Le modèle doit disposer d’assez de contexte pour les instructions, l’inventaire, la discussion et la réponse. Si le contexte est insuffisant, démarrez une nouvelle discussion et réduisez la taille de l’inventaire ou du projet. [Documentation LM Studio](https://lmstudio.ai/docs/developer/openai-compat).
+
+### OpenRouter ou Anthropic direct
+
+Choisissez un seul fournisseur. Pour OpenRouter, créez une [clé OpenRouter](https://openrouter.ai/settings/keys). Le profil utilise [Claude Opus sur OpenRouter](https://openrouter.ai/anthropic/claude-opus-5.6) via Chat Completions. Pour Anthropic direct, créez une [clé de la plateforme Claude](https://platform.claude.com/settings/keys). Astra utilise l’[API Messages](https://platform.claude.com/docs/en/api/messages/create) et assemble les blocs de texte reçus en flux. Ne rajoutez pas le nom de la route à l’adresse de base.
+
+Dans Windows, cherchez « Modifier les variables d’environnement pour votre compte », créez la variable indiquée dans le tableau et relancez Astra. Autre possibilité, placez votre clé dans `api_key` entre les guillemets. La clé inscrite dans le fichier reste en clair. Ne partagez jamais ce fichier. Les exemples livrés ne contiennent aucun secret.
+
+Les deux profils distants sont réglés à 64 000 jetons de sortie maximum, un lot et deux tentatives. Chaque requête peut être facturée. Pour limiter les coûts, commencez par `attempts` à 1. Le maximum d’appels de génération par envoi est `attempts × max_batches`. Une demande de correction repart du début. Aucune sortie partielle n’est publiée. Les serveurs distants reçoivent la demande, le stock admissible et les dimensions, les trois derniers échanges au plus et, selon le cas, le lot précédent ou les erreurs de validation.
+
+### Réglages des grands plans
+
+- `max_tokens` fixe le plafond de sortie par requête. Vérifiez la limite de votre modèle. Une réponse interrompue est refusée.
+- `timeout_seconds` donne le délai réseau d’inactivité. La valeur de 1 800 secondes permet des réponses locales lentes.
+- `max_batches` autorise de 1 à 40 lots. Au-delà de 1, Astra invite le modèle à envoyer des groupes d’environ 80 pièces. Le stock est recompté après chaque lot. La limite globale reste de 1 200 pièces et 200 étapes. Les contrôles géométriques démarrent quand le plan complet est reçu.
+- `attempts` autorise de 1 à 5 tentatives de planification. La qualité d’un modèle et sa capacité à tenir le contexte influent sur les grands projets.
+- `caveman` active la compression réversible de l’inventaire. Les stocks de référence sont toujours contrôlés localement.
+
+Les configurations antérieures sans `provider` restent compatibles avec Chat Completions, y compris llama.cpp. Leur variable de clé distante reste `ASTRA_API_KEY`.
+
+Chaque nouveau modèle repart du set initial. Les constructions précédentes restent dans leurs propres dossiers. Pour assembler un deuxième objet uniquement avec les pièces non utilisées, importez le fichier des pièces restantes. Changer de mode ou de set réinitialise la discussion.
 
 ## Utiliser vos pièces
 
@@ -52,16 +81,16 @@ Sélectionnez **Assistant IA**, puis envoyez par exemple « Construis un petit p
 
 Chaque réussite crée un dossier daté dans `sorties`. Il contient `modele.io`, `modele.ldr`, `notice.html`, deux vues PNG par étape, `set.csv`, `utilisees.csv`, `restantes.csv`, `plan.json` et `controles.json`. Les ajouts en rose servent uniquement au repérage.
 
-Le modèle IA choisit les pièces, positions et étapes. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Tous les contrôles sont répétés sur le LDraw final. Si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
+Le modèle IA choisit les pièces, positions et étapes. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Les deux fichiers finaux sont contrôlés. Au-delà de 200 pièces ou de 40 étapes, le montage intermédiaire se fait en LDraw, puis Astra le convertit au format Studio. Les vues de la notice sont calculées progressivement. Les transparences y sont approximées et une pièce masquée peut être invisible dans la vue du dessus. Si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
 
-Cette version vise les petites constructions classiques, jusqu’à 200 pièces et 40 étapes, avec rotations horizontales par quarts de tour. Les attaches simplement supposées, les géométries manquantes et les couleurs inconnues bloquent la validation. Le contrôle géométrique applique les tolérances du serveur amont. Il ne garantit ni la résistance mécanique, ni la stabilité, ni la fidélité artistique à votre demande. Les modifications faites ensuite dans Studio ne sont pas réimportées.
+Cette version accepte jusqu’à **1 200 pièces et 200 étapes**, avec rotations horizontales par quarts de tour. Les attaches simplement supposées, les géométries manquantes et les couleurs inconnues bloquent la validation. Le contrôle géométrique applique les tolérances du serveur amont. Il ne garantit ni la résistance mécanique, ni la stabilité, ni la fidélité artistique à votre demande. Les modifications faites ensuite dans Studio ne sont pas réimportées.
 
 ## Dépannage
 
 | Problème | Action |
 | --- | --- |
 | Studio absent | Vérifiez le dossier par défaut `C:\Program Files\Studio 2.0`. Sinon, ouvrez « Modifier les variables d’environnement pour votre compte » dans Windows, créez `STUDIO_DIR` avec le dossier contenant Studio.exe puis relancez Astra. |
-| Clé ou modèle manquant | Complétez la configuration ou revenez à Exemple local et Set exemple. |
+| Clé ou modèle manquant | Complétez la configuration ou revenez à Exemple local et Maison. |
 | Erreur de fournisseur | Vérifiez le modèle, l’adresse, la clé et le quota. Pour une IA locale, vérifiez que le serveur fonctionne. |
 | Set vide ou insuffisant | Ajoutez des pièces, vérifiez les codes de couleur ou demandez un objet plus petit. |
 | Téléchargement interrompu | Relancez Installer.cmd. Si le serveur est incomplet, renommez le dossier vendor puis réessayez. |
@@ -74,5 +103,14 @@ Le programme démarre par `python -m astra`. L’installation utilise un environ
 Pour vérifier votre installation Windows, double-cliquez sur **Verifier.cmd**. Ce diagnostic lance les tests, génère la maison dans un nouveau dossier et demande son ouverture réelle dans Studio. Vérifiez visuellement les 19 pièces et les sept étapes.
 
 Pour exécuter les tests depuis le dossier de l’application, utilisez `.venv\Scripts\python.exe -m unittest discover -v`. Les essais géométriques exigent la bibliothèque Studio. Les tests unitaires simulent le clic d’ouverture. Le diagnostic Windows effectue ensuite un lancement réel. Aucun test ne consomme de crédit IA.
+
+La maison de la première version a été ouverte et vérifiée visuellement par l’utilisateur dans Studio 2.0 sous Windows. Le phare est un essai distinct. Pour reproduire le test de capacité, utilisez ces deux commandes dans une invite de commandes Windows ouverte dans le dossier installé.
+
+```bat
+set ASTRA_TEST_LARGE=1
+.venv\Scripts\python.exe -m unittest tests.test_large -v
+```
+
+Le test vérifie les contrôles, les deux maquettes, les listes et les 400 PNG dans un dossier temporaire. Pour conserver le résultat, lancez le phare depuis l’interface.
 
 Projet indépendant. LEGO et BrickLink sont des marques de leurs propriétaires respectifs. Les données de Studio ne sont pas redistribuées.
