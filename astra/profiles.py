@@ -23,32 +23,44 @@ REMOTE = {p: v[1] for p, v in PROVIDERS.items() if p not in LOCAL and v[1]}
 def vault(data, secret=None):
     """Une clé reste liée à la destination qui a été autorisée."""
     origin = data["provider"] + "|" + data["base_url"].rstrip("/")
-    target = (
-        "Astra/"
-        + data["credential"]
-        + "/"
-        + hashlib.sha256(origin.encode()).hexdigest()
-    )
+    ref = data["credential"]
+    target = f"Astra/{ref}/" + hashlib.sha256(origin.encode()).hexdigest()
     try:
         import win32cred
+        import win32crypt
 
         if secret is None:
-            return win32cred.CredRead(target, 1, 0)["CredentialBlob"].decode(
-                "utf-16-le"
+            if ref.startswith("dpapi:"):
+                blob = bytes.fromhex(ref[6:])
+                return win32crypt.CryptUnprotectData(
+                    blob, origin.encode(), None, None, 1
+                )[1].decode()
+            return win32cred.CredRead(target, win32cred.CRED_TYPE_GENERIC, 0)[
+                "CredentialBlob"
+            ].decode("utf-16-le")
+        try:
+            win32cred.CredWrite(
+                {
+                    "Type": win32cred.CRED_TYPE_GENERIC,
+                    "TargetName": target,
+                    "UserName": "Astra",
+                    "CredentialBlob": secret.encode("utf-16-le"),
+                    "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE,
+                },
+                0,
             )
-        win32cred.CredWrite(
-            {
-                "Type": 1,
-                "TargetName": target,
-                "UserName": "Astra",
-                "CredentialBlob": secret.encode("utf-16-le"),
-                "Persist": 2,
-            },
-            0,
-        )
-    except Exception:  # noqa: BLE001 — la bibliothèque Windows peut être absente
+        except win32cred.error as exc:
+            if exc.winerror != 1312:  # ERROR_NO_SUCH_LOGON_SESSION
+                raise
+            # Certaines sessions de service ne disposent pas de coffre.
+            blob = win32crypt.CryptProtectData(
+                secret.encode(), "Astra", origin.encode(), None, None, 1
+            )
+            data["credential"] = "dpapi:" + blob.hex()
+    except Exception as exc:  # noqa: BLE001 — ne jamais exposer la clé dans une erreur
+        code = getattr(exc, "winerror", type(exc).__name__)
         raise ValueError(
-            "Clé inaccessible dans le coffre Windows. Relancez Installer.cmd ou saisissez de nouveau la clé sur ce PC."
+            f"Clé inaccessible dans le coffre Windows ({code}). Relancez Installer.cmd ou saisissez de nouveau la clé sur ce PC."
         ) from None
 
 

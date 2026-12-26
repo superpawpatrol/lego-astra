@@ -92,8 +92,14 @@ class SettingsTests(unittest.TestCase):
                 Config.load(self.path).api_key.get_secret_value(), "fictive"
             )
         finally:
-            for entry in win32cred.CredEnumerate(f"Astra/{ref}/*", 0):
-                win32cred.CredDelete(entry["TargetName"], 1, 0)
+            if not ref.startswith("dpapi:"):
+                for entry in win32cred.CredEnumerate(f"Astra/{ref}/*", 0):
+                    win32cred.CredDelete(entry["TargetName"], 1, 0)
+        print(
+            "Protection Windows utilisée",
+            "DPAPI (1312)" if ref.startswith("dpapi:") else "Gestionnaire",
+        )
+        self.assertNotIn("fictive", self.path.read_text())
 
     def test_preserve_file(self):
         original = self.path.read_bytes()

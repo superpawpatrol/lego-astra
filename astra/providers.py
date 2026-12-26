@@ -30,7 +30,9 @@ class Config(BaseModel):
     base_url: str
     model: str
     api_key: SecretStr = SecretStr("")
-    credential: str = Field(default="", pattern=r"^(?:[0-9a-f]{32})?$")
+    credential: str = Field(
+        default="", pattern=r"^(?:[0-9a-f]{32}|dpapi:[0-9a-f]+)?$", max_length=32768
+    )
     caveman: bool = True
     attempts: int = Field(default=3, ge=1, le=5)
     max_tokens: int | None = Field(default=None, ge=256, le=128000)

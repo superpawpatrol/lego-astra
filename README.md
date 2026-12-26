@@ -41,7 +41,7 @@ Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoye
 
 ### Clés et mises à jour
 
-Sous Windows, le premier enregistrement graphique transfère les clés saisies ou présentes en clair dans les profils vers le Gestionnaire d’informations d’identification Windows. Le fichier `config.json` conserve les références au coffre. Sur un autre PC ou sous un autre compte, saisissez de nouveau les clés. Les clés des copies précédentes du fichier restent en clair. En cas d’échec du coffre, Astra conserve la configuration précédente.
+Sous Windows, le premier enregistrement graphique transfère les clés saisies ou présentes en clair dans les profils vers le Gestionnaire d’informations d’identification Windows. Le fichier `config.json` conserve les références au coffre. Sur un autre PC ou sous un autre compte, saisissez de nouveau les clés. Les clés des copies précédentes du fichier restent en clair. Si Windows signale une session sans coffre (erreur 1312), Astra enregistre dans le profil une clé chiffrée avec la protection Windows DPAPI liée au compte. En cas d’échec de la protection, Astra conserve la configuration précédente.
 
 **Dissocier la clé** retire le lien avec le profil à l’enregistrement. Les anciennes entrées du coffre restent disponibles pour les autres copies de la configuration. Pour les supprimer, ouvrez le Gestionnaire d’informations d’identification, puis **Informations d’identification Windows** et cherchez les entrées commençant par `Astra/`. Une variable d’environnement configurée reste utilisable quand la clé du profil est vide.
 
