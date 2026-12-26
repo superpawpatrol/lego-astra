@@ -2,6 +2,7 @@
 
 import csv
 import os
+import sqlite3
 import subprocess
 import tempfile
 from collections import Counter
@@ -39,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from . import __version__
 from .assistant import design
+from .collection_ui import CollectionDialog
 from .export import is_large, legend
 from .import_dialog import ImportDialog
 from .profiles import PROVIDERS, read_profiles
@@ -154,6 +156,7 @@ class Window(QMainWindow):
         self.test_button.setToolTip(
             "Envoie un court message au modèle configuré, sans votre set ni la conversation. Cet appel peut être facturé."
         )
+        self.collection = button("Ma collection", self.open_collection)
         self.logs = button("Activité IA", self.open_journal)
         self.settings = button("Configuration IA", self.configure)
         bar = row(
@@ -161,6 +164,7 @@ class Window(QMainWindow):
             label("ASTRA", "brand"),
             label("   /   Atelier de construction", "product"),
             None,
+            self.collection,
             self.logs,
             self.test_button,
             self.settings,
@@ -332,6 +336,7 @@ class Window(QMainWindow):
 
     def reset_set(self, stock, example=False):
         self.stock = stock
+        self.from_collection = False
         self.current = None
         self.change_mode()
         self.refresh()
@@ -428,6 +433,23 @@ class Window(QMainWindow):
         stock = self.stock.copy()
         del stock[sorted(stock)[i]]
         self.reset_set(stock)
+
+    def open_collection(self):
+        try:
+            dialog = CollectionDialog(self, ROOT)
+        except (ValueError, sqlite3.Error, OSError) as exc:
+            return self.warn(f"Collection indisponible. {exc}")
+        dialog.finished.connect(dialog.deleteLater)
+        if dialog.exec():
+            if dialog.stock is not None:
+                self.reset_set(dialog.stock)
+                self.from_collection = True
+                self.mode.setCurrentIndex(1)
+                self.status.setText("Sélection chargée depuis la collection.")
+            else:
+                self.status.setText(
+                    "Collection enregistrée. Stock de l’atelier inchangé."
+                )
 
     def import_file(self):
         filename, _ = QFileDialog.getOpenFileName(
@@ -601,6 +623,7 @@ class Window(QMainWindow):
 
     def busy(self, flag):
         for w in [
+            self.collection,
             self.more,
             self.less,
             self.load,

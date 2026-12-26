@@ -19,6 +19,15 @@ class Entry:
     choices: dict[Key, str] = field(default_factory=dict)
     selected: Key | None = None
     status: str = ""
+    manual: bool = False
+
+    @property
+    def needs_choice(self):
+        return (
+            self.manual
+            or len(self.choices) > 1
+            or (self.ref.startswith("RB ") and bool(self.choices))
+        )
 
     @property
     def token(self):
@@ -38,20 +47,32 @@ def analyse(path: Path, saved: dict[str, str]):
         rows.append(row)
         try:
             row.ref, row.color, row.qty = xml_fields(item)
-            quantity_value(row.qty)
-            row.choices = options(row.ref, row.color)
         except ValueError as exc:
             row.status = str(exc)
             continue
-        if len(row.choices) == 1:
-            row.selected = next(iter(row.choices))
-            row.status = "Reconnue"
-        else:
-            row.selected = next(
-                (k for k in row.choices if k[0] == saved.get(row.token)), None
-            )
-            row.status = "Mémorisée" if row.selected else "Variante à choisir"
+        resolve(row, saved)
     return rows
+
+
+def resolve(row, saved):
+    try:
+        quantity_value(row.qty)
+        row.choices = options(row.ref, row.color)
+    except ValueError as exc:
+        row.status = str(exc)
+        return
+    select_choice(row, saved)
+
+
+def select_choice(row, saved):
+    if len(row.choices) == 1:
+        row.selected = next(iter(row.choices))
+        row.status = "Reconnue"
+    else:
+        row.selected = next(
+            (k for k in row.choices if k[0] == saved.get(row.token)), None
+        )
+        row.status = "Mémorisée" if row.selected else "Variante à choisir"
 
 
 def collect(rows: list[Entry]) -> Stock:
@@ -74,7 +95,7 @@ def preferences(path):
 def remember(path, rows):
     saved = preferences(path)
     for row in rows:
-        if len(row.choices) > 1:
+        if row.needs_choice and not row.manual:
             if row.selected:
                 saved[row.token] = row.selected[0]
             else:

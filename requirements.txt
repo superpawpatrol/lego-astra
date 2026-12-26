@@ -6,3 +6,4 @@ numpy==2.3.5
 pydantic==2.13.4
 Pillow==13.0.0
 pywin32==311; sys_platform == "win32"
+socksio==1.0.0

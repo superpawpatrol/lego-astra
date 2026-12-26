@@ -1,4 +1,4 @@
-# Astra 1.2.0 · Atelier de construction
+# Astra 1.3.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
@@ -6,7 +6,7 @@ Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous po
 
 ## Mettre à jour Astra
 
-Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/main.zip) dans un nouveau dossier. Copiez votre ancien fichier `config.json` si vous souhaitez le conserver. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
+Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/main.zip) dans un nouveau dossier. Fermez Astra avant de copier `config.json`, `correspondances.local.json` et, si vous les avez, `collection.sqlite3` et `journal.local.json`. Le catalogue facultatif `catalogue.local.sqlite3` peut aussi être copié ou téléchargé à nouveau. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
 
 ## Première installation sur Windows 10 ou 11 en 64 bits
 
@@ -29,6 +29,28 @@ Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra
 Dans **Mon set**, cliquez sur **Phare · 1 200 pièces** puis **Envoyer**. Ce bouton remplace le set courant. Sauvegardez vos saisies au préalable. Vous obtiendrez une tour creuse à rayures, sur une emprise de 16 × 16 tenons. Les 40 rangs utilisent 480 briques blanches, 480 rouges, 150 noires et 90 jaunes de référence 3004. Il ne reste aucune pièce. [Voir le set](examples/phare.csv).
 
 Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoyez plusieurs minutes. Saisissez un numéro dans le champ **Étape** puis appuyez sur **Entrée** pour accéder directement à une étape. La case **Ajouts en rose** affiche une vue du dessus sur les grands plans. Le bouton **Annuler** demande l’arrêt au prochain point de progression. Un appel IA en cours peut encore se terminer et être facturé.
+
+## Ma collection · Nouveautés de la version 1.3
+
+### Combiner plusieurs sets
+
+1. Cliquez sur **Ma collection** dans la barre du haut. La première ouverture crée la base locale `collection.sqlite3` à côté de **Lancer.cmd**.
+2. Choisissez **+ Stock de l’atelier** pour conserver le set entier affiché, **+ CSV / XML** pour ajouter un fichier, ou **+ N° de set** pour consulter le catalogue. Le stock provenant déjà d’une combinaison ne peut pas être recopié directement dans la collection.
+3. Sélectionnez une ligne pour modifier le nom et le nombre d’**Exemplaires**. Cochez les sets à utiliser. Les références et couleurs identiques s’additionnent. Pour un inventaire identique, augmentez le nombre d’exemplaires au lieu de le réimporter. **Retirer** supprime le set de la liste à la prochaine sauvegarde.
+4. Utilisez la recherche, la couleur, la catégorie, les dimensions ou la quantité minimale. Ces filtres changent uniquement l’affichage. Les vignettes visibles sont calculées sur le PC avec les données Studio. Les descriptions et les noms de couleurs suivent la langue du catalogue. Les familles et dimensions sont déduites des descriptions quand elles sont disponibles. Sans Studio, la gestion des sets CSV et la recherche par référence restent accessibles.
+5. **Enregistrer** conserve les sets, les quantités et les cases cochées sans changer la construction en cours. **Enregistrer et utiliser** remplace le stock de l’atelier par la sélection complète et ouvre le mode Assistant IA. **Annuler** abandonne les changements de collection. Le catalogue et les correspondances explicitement mémorisées sont indépendants.
+6. Au lancement suivant, Astra affiche toujours l’exemple Maison. Ouvrez **Ma collection** puis **Enregistrer et utiliser** pour reprendre votre sélection.
+
+La collection représente les pièces que vous possédez. Une construction ne les déduit pas définitivement. Les quantités utilisées et restantes concernent la maquette de l’atelier. Vérifiez que des fichiers partiellement identiques ne comptent pas deux fois les mêmes pièces physiques. Vous pouvez réunir plus de 1 200 pièces dans le stock, la maquette reste limitée à 1 200 pièces et 200 étapes.
+
+### Ajouter un set par son numéro
+
+1. Dans **Ma collection**, choisissez **+ N° de set**, puis **Télécharger le catalogue gratuit**. Cette action demande Internet uniquement pour récupérer trois [fichiers publics Rebrickable](https://rebrickable.com/downloads/) (`inventories`, `inventory_parts`, `elements`). Aucun compte ni appel à une IA. Prévoyez environ 200 Mo libres pour l’installation ou la mise à jour. Pour travailler hors ligne, copiez le fichier `catalogue.local.sqlite3` déjà créé sur un autre PC.
+2. Saisissez par exemple `10696` ou `10696-1`. Sans suffixe, Astra choisit `-1` et utilise la dernière version de cet inventaire. Cochez **Inclure les pièces de rechange** seulement si vous les possédez. Cliquez sur **Vérifier les pièces**.
+3. Astra rapproche les références Rebrickable et Studio par l’identifiant d’élément LEGO. **Ligne à vérifier** parcourt les lignes exclues. Pour chaque ligne, contrôlez la variante proposée ou renseignez manuellement les codes LDraw de pièce et de couleur quand il n’y a aucune proposition. Le préfixe **RB** indique un code Rebrickable. Les codes couleur RB, BrickLink et LDraw sont distincts.
+4. Contrôlez les quantités et, si besoin, exportez le rapport CSV. Les lignes sans correspondance acceptée ne sont pas ajoutées. Les figurines et les sous-sets ne sont pas décomposés. Le total peut donc différer du nombre annoncé sur la boîte. Validez, puis enregistrez la collection.
+
+Les recherches sont locales après le premier téléchargement. **Actualiser le catalogue** remplace uniquement le cache après indexation, sans modifier les sets enregistrés. Pour corriger un set, retirez-le et réimportez sa nouvelle version avant d’enregistrer. Pour sauvegarder vos données, fermez Astra puis copiez `collection.sqlite3` dans un emplacement sûr.
 
 ## Configurer une IA sans éditer de fichier
 
