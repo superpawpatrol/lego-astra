@@ -1,0 +1,143 @@
+"""Passerelle vers le serveur amont, importé sans modification."""
+
+import importlib
+import os
+import sys
+from collections import Counter, defaultdict
+from functools import lru_cache
+from pathlib import Path
+
+from .stock import Stock, check_stock, key
+
+ROOT = Path(__file__).resolve().parents[1]
+VENDOR = ROOT / "vendor" / "BrickLink-Studio-MCP"
+os.environ.setdefault("STUDIO_DIR", r"C:\Program Files\Studio 2.0")
+
+
+@lru_cache
+def api():
+    home = Path(os.environ["STUDIO_DIR"])
+    if not (home / "ldraw" / "parts").is_dir() or not all(
+        (home / "data" / p).is_file()
+        for p in ["StudioColorDefinition.txt", "StudioPartDefinition2.txt"]
+    ):
+        raise ValueError(
+            f"Bibliothèque Studio absente dans {home}. Installez Studio 2.0 ou corrigez STUDIO_DIR puis relancez."
+        )
+    if not (VENDOR / "server.py").is_file():
+        raise ValueError("Serveur Studio absent. Relancez Installer.cmd.")
+    sys.path.insert(0, str(VENDOR))
+    s = importlib.import_module("server")
+    if Path(s.__file__).resolve() != VENDOR / "server.py":
+        raise RuntimeError("Module Studio inattendu.")
+    return s
+
+
+@lru_cache
+def mapping():
+    s = api()
+    ids = defaultdict(set)
+    colors = defaultdict(set)
+    for row in s.load_parts():
+        ids[row["bl"].lower()].add(row["ldraw"].lower().removesuffix(".dat"))
+    for row in s.load_colors():
+        if row["_primary"]:
+            colors[row["bricklink_code"]].add(row["ldraw_code"])
+    return ids, colors
+
+
+def bricklink(ref: str, color: str):
+    ids, colors = mapping()
+    candidates = ids.get(ref.lower(), set())
+    if (
+        not ref
+        or not color
+        or color == "0"
+        or len(colors.get(color, ())) != 1
+        or not candidates
+    ):
+        raise ValueError(
+            f"Correspondance BrickLink indisponible pour {ref} / {color}. Précisez les codes LDraw en CSV."
+        )
+    if len(candidates) > 1 and ref.lower() not in candidates:
+        raise ValueError(
+            f"Référence BrickLink ambiguë {ref}. Choisissez le code LDraw en CSV."
+        )
+    return key(
+        ref.lower() if ref.lower() in candidates else next(iter(candidates)),
+        next(iter(colors[color])),
+    )
+
+
+def catalogue(stock: Stock):
+    s = api()
+    available = []
+    excluded = []
+    for (p, c), q in sorted(stock.items()):
+        if p + ".dat" not in s.lib_index() or any(
+            s.color_problems({(p + ".dat", c): q})
+        ):
+            excluded.append(f"{p}/{c}")
+            continue
+        info = s.get_part_info(p + ".dat")
+        if "body_bounds" not in info:
+            excluded.append(f"{p}/{c}")
+            continue
+        bounds = info["body_bounds"]
+        available.append(
+            {
+                "part": p,
+                "color": c,
+                "qty": q,
+                "name": s.color_name(c),
+                "shape": info.get("description", ""),
+                "xmin": bounds["min"][0],
+                "ymin": bounds["min"][1],
+                "zmin": bounds["min"][2],
+                "xmax": bounds["max"][0],
+                "ymax": bounds["max"][1],
+                "zmax": bounds["max"][2],
+            }
+        )
+    if not available:
+        raise ValueError(
+            "Aucune paire pièce/couleur vérifiable dans Studio. Vérifiez le set et les codes LDraw."
+        )
+    return available, excluded
+
+
+def audit(s, path: Path, expected: Stock, stock: Stock):
+    """Relire les placements réels. Les contrôles incomplets bloquent l'export."""
+    path = str(path)
+    col = s.check_collisions(path)
+    con = s.check_connections(path)
+    colors = s.check_colors(path)
+    actual = Counter()
+    for row in s.get_parts_list(path):
+        actual[key(row["part"], row["color"])] += row["quantity"]
+    check_stock(stock, actual)
+    n = expected.total()
+    if actual != expected:
+        raise ValueError("La liste des pièces exportées diffère du plan.")
+    if (
+        col.get("missing_geometry")
+        or con.get("missing_geometry")
+        or (col["checked"], con["checked"], colors["total_parts"]) != (n, n, n)
+    ):
+        raise ValueError("Géométrie ou contrôle incomplet.")
+    if col["overlap_count"]:
+        raise ValueError(f"Collision : {col['overlaps'][:3]}")
+    if not con["connected"] or con["blocked_stud_count"] or con["assumed_links"]:
+        raise ValueError(
+            f"Assemblage non confirmé : {con['loose_groups'][:2]} ; tenons bloqués {con['blocked_studs'][:2]} ; attaches supposées {con['assumed_links']}."
+        )
+    if colors["unavailable_parts"] or colors["unknown"]:
+        raise ValueError(
+            f"Couleurs inconnues ou indisponibles : {colors['unavailable'][:2]} {colors['unknown'][:2]}"
+        )
+    return {
+        "check_collisions": col,
+        "check_connections": con,
+        "check_colors": colors,
+        "pieces": n,
+    }

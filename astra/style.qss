@@ -1,0 +1,28 @@
+QWidget {font-family:"Segoe UI","DejaVu Sans";font-size:14px;color:#192f43}
+QMainWindow, #body {background:#eef1f5}
+#top {background:#102c40}
+#brand {color:white;font-size:23px;font-weight:700;letter-spacing:1px}
+#product {color:#b4cad8;font-size:14px}
+#top QPushButton {border:1px solid #527084;background:#193b50;color:white}
+#top QPushButton:hover {background:#255774}
+#panel {background:#ffffff;border:1px solid #dae1e7;border-radius:16px}
+#heading {font-weight:700;font-size:18px}
+#secondary {color:#516677;font-size:13px}
+#step {font-size:16px;font-weight:600}
+#tag {color:#086554;background:#dff5eb;font-weight:600;padding:6px 10px;border-radius:9px}
+#preview {background:#f2f2f2;border-radius:12px}
+QPushButton, QComboBox, QLineEdit, QSpinBox, QPlainTextEdit {background:#fff;border:1px solid #ced8df;border-radius:8px;padding:8px}
+QPushButton {font-weight:600}
+QPushButton:hover {background:#e8f4f4;border-color:#76b9ac}
+QPushButton:focus, QComboBox:focus, QLineEdit:focus,QPlainTextEdit:focus {border:2px solid #247aa9}
+QPushButton:disabled {background:#eff2f5;color:#8293a2;border-color:#e4e9ec}
+QPushButton#accent {background:#067461;color:white;border:1px solid #067461;padding:10px 12px}
+QPushButton#accent:disabled {background:#eff2f5;color:#8293a2;border-color:#e4e9ec}
+QPushButton#accent:hover:enabled {background:#035e50}
+QTextBrowser,QTableWidget {border:0;background:white;selection-background-color:#d6eeeb;selection-color:#103946}
+QHeaderView::section {background:#eef3f6;color:#41596c;font-size:12px;font-weight:600;padding:6px 0;border:none}
+QTableWidget::item {border-bottom:1px solid #e8eef2}
+QProgressBar {background:#e6edf1;border:0;border-radius:4px;max-height:8px}
+QProgressBar::chunk {background:#0b917b;border-radius:4px}
+QCheckBox {spacing:8px}
+QSplitter::handle {background:transparent}

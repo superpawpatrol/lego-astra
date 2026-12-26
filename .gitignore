@@ -1,0 +1,8 @@
+.venv/
+vendor/
+config.json
+sorties/
+__pycache__/
+*.pyc
+.ruff_cache/
+*.log

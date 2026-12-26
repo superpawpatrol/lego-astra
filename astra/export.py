@@ -1,0 +1,117 @@
+"""Exports publiés ensemble seulement après validation des fichiers relus."""
+
+import json
+import tempfile
+from collections import Counter
+from dataclasses import dataclass
+from datetime import datetime
+from html import escape
+from pathlib import Path
+from uuid import uuid4
+
+from .plan import Plan
+from .stock import Stock, check_stock, write_stock
+from .studio import api, audit
+
+
+@dataclass
+class Result:
+    plan: Plan
+    folder: Path | None = None
+
+
+def color_label(s, c):
+    return {0: "Noir", 1: "Bleu", 2: "Vert", 4: "Rouge", 14: "Jaune", 15: "Blanc"}.get(
+        c, s.color_name(c)
+    )
+
+
+def legend(s, step):
+    return [
+        f"{n} × {p} · {color_label(s, c)} ({c})" for (p, c), n in step.usage().items()
+    ]
+
+
+def manual(s, plan: Plan, folder: Path):
+    cards = []
+    for i, step in enumerate(plan.steps, 1):
+        parts = "".join(f"<li>{escape(label)}</li>" for label in legend(s, step))
+        cards.append(f"""<section id="etape-{i}">
+        <div><small>ÉTAPE {i:02} / {len(plan.steps):02}</small>
+        <h2>{escape(step.label)}</h2><h3>Pièces à ajouter</h3><ul>{parts}</ul>
+        <p>Les ajouts apparaissent en rose sur la vue de repérage.</p></div>
+        <figure><img alt="Étape {i}, couleurs réelles" src="etape-{i:02}.png">
+        <img alt="Ajouts en rose" src="ajouts-{i:02}.png"></figure></section>""")
+    html = (
+        """<!doctype html><html lang="fr"><meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Astra · Notice de montage</title>
+    <style>
+    *{box-sizing:border-box}body{margin:0 auto;padding:24px;max-width:1060px;background:#eef2f6;
+    color:#14283a;font:17px/1.5 "Segoe UI",sans-serif}header,section{border-radius:18px;padding:4%;margin-bottom:20px}
+    header{background:#102e40;color:white}header small{color:#7eeed3}small{font-weight:bold;letter-spacing:2px;color:#007562}
+    section{background:white;display:grid;grid-template-columns:38% 58%;gap:4%;align-items:center}
+    h2{line-height:1.28;margin:10px 0 25px}h3{font-size:16px;margin-bottom:8px}ul{padding:0;list-style:none}
+    li{border-top:1px solid #dfe5ec;padding:8px 0;font-weight:600}p{font-size:15px}
+    figure{margin:0}img{border-radius:12px;width:100%;display:block}img+img{width:53%;margin:12px auto}
+    @media(max-width:680px){section{display:block}}
+    @page{size:A4;margin:12mm}@media print{body{padding:0;background:white;font-size:12pt}header{color:#123;background:white}
+    header small{color:#123}section{break-inside:avoid;break-after:page;padding:0;display:grid}
+    section:last-child{break-after:auto}figure{max-width:95mm}}
+    </style><header><small>ASTRA &nbsp; / &nbsp; NOTICE DE MONTAGE</small>
+    """
+        + f"<h1>{plan.usage().total()} pièces · {len(cards)} étapes</h1><p>{escape(plan.message)}</p></header>"
+        + "".join(cards)
+        + "</html>"
+    )
+    (folder / "notice.html").write_text(html, encoding="utf-8")
+
+
+def build(plan: Plan, stock: Stock, out: Path, progress=lambda _: None) -> Result:
+    if not plan.steps:
+        raise ValueError("Aucune étape à construire.")
+    used = plan.usage()
+    left = check_stock(stock, used)
+    s = api()
+    out.mkdir(exist_ok=True, parents=True)
+    name = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:6]
+    with tempfile.TemporaryDirectory(dir=out, prefix=".travail-") as tmp:
+        folder = Path(tmp) / "export"
+        folder.mkdir()
+        work = Path(tmp) / "modele.io"
+        s.create_model(str(work), name="Astra", author="Astra")
+        cumulative = Counter()
+        reports = []
+        for i, step in enumerate(plan.steps, 1):
+            progress(f"Contrôle de l’étape {i} sur {len(plan.steps)}")
+            cumulative.update(step.usage())
+            try:
+                added = s.add_parts(str(work), step.specs(), new_step=i > 1)
+                reports.append(audit(s, work, cumulative, stock))
+            except ValueError as exc:
+                raise ValueError(f"Étape {i} — {exc}") from exc
+            for stem, ids in [("etape", None), ("ajouts", added["ids"])]:
+                image = s.render_model(
+                    str(work), width=920, height=660, highlight_ids=ids
+                )
+                (folder / f"{stem}-{i:02}.png").write_bytes(image.data)
+        progress("Vérification des fichiers Studio et LDraw")
+        ldr = Path(tmp) / "modele.ldr"
+        s.convert_model(str(work), str(ldr))
+        ldr_report = audit(s, ldr, used, stock)
+        work.replace(folder / work.name)
+        ldr.replace(folder / ldr.name)
+        for file, items in [("utilisees", used), ("restantes", left), ("set", stock)]:
+            write_stock(folder / f"{file}.csv", items)
+        manual(s, plan, folder)
+        (folder / "controles.json").write_text(
+            json.dumps(
+                {"io": reports, "ldr": ldr_report}, indent=2, ensure_ascii=False
+            ),
+            encoding="utf-8",
+        )
+        (folder / "plan.json").write_text(
+            plan.model_dump_json(indent=2), encoding="utf-8"
+        )
+        folder.rename(out / name)
+    return Result(plan, out / name)

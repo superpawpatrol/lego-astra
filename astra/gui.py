@@ -1,0 +1,548 @@
+"""Fenêtre de bureau. Un seul travail actif, aucune écriture de widget hors du fil Qt."""
+
+import csv
+import os
+import subprocess
+import tempfile
+from collections import Counter
+from html import escape
+from pathlib import Path
+
+from PySide6.QtCore import QEvent, QSize, Qt, QThread, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QSizePolicy,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QTextBrowser,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .assistant import design
+from .export import legend
+from .stock import add, key, read_stock, write_stock
+from .studio import ROOT, api, bricklink
+
+EXAMPLE = ROOT / "examples" / "maison.csv"
+PROMPT = "Construis une petite maison."
+CENTER = Qt.AlignmentFlag.AlignCenter
+
+
+def label(text, name="secondary", wrap=False):
+    w = QLabel()
+    w.setTextFormat(Qt.TextFormat.PlainText)
+    w.setText(text)
+    w.setObjectName(name)
+    w.setWordWrap(wrap)
+    return w
+
+
+def button(text, slot, primary=False):
+    b = QPushButton(text)
+    if primary:
+        b.setObjectName("accent")
+    b.clicked.connect(slot)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    return b
+
+
+def row(*items):
+    layout = QHBoxLayout()
+    layout.setSpacing(8)
+    for w in items:
+        if w is None:
+            layout.addStretch()
+        else:
+            layout.addWidget(w)
+    return layout
+
+
+def logo():
+    pix = QPixmap(44, 40)
+    pix.fill(Qt.GlobalColor.transparent)
+    with QPainter(pix) as p:
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        for x, y, color in [
+            (1, 22, "#45d0b1"),
+            (22, 22, "#f7b851"),
+            (11, 5, "#f56f55"),
+        ]:
+            p.setBrush(QColor(color))
+            p.drawRoundedRect(x + 4, y - 4, 11, 7, 2, 2)
+            p.drawRoundedRect(x, y, 19, 15, 3, 3)
+    return pix
+
+
+class Worker(QThread):
+    progress = Signal(str)
+
+    def __init__(self, *args):
+        super().__init__()
+        self.args = args
+        self.result = None
+        self.error = None
+
+    def run(self):
+        try:
+            self.result = design(*self.args, progress=self.progress.emit)
+        except Exception as exc:  # noqa: BLE001 — frontière du fil Qt
+            self.error = str(exc)[:1100] or type(exc).__name__
+
+
+class Window(QMainWindow):
+    def __init__(self, output=ROOT / "sorties"):
+        super().__init__()
+        self.output = output
+        self.setWindowTitle("Astra  ·  Atelier de construction")
+        self.setWindowIcon(QIcon(logo()))
+        self.resize(1290, 790)
+        self.setMinimumSize(1040, 660)
+        self.setStyleSheet((ROOT / "astra/style.qss").read_text(encoding="utf-8"))
+        self.worker = None
+        self.history = []
+        self.current = None
+        self.index = 0
+        self.stock = Counter()
+        self.image = QPixmap()
+        body = QWidget()
+        body.setObjectName("body")
+        self.setCentralWidget(body)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(0, 0, 0, 14)
+        layout.setSpacing(0)
+        head = QFrame()
+        head.setObjectName("top")
+        mark = QLabel()
+        mark.setPixmap(logo())
+        self.settings = button("Configuration IA", self.configure)
+        bar = row(
+            mark,
+            label("ASTRA", "brand"),
+            label("   /   Atelier de construction", "product"),
+            None,
+            self.settings,
+        )
+        bar.setContentsMargins(23, 13, 23, 13)
+        head.setLayout(bar)
+        layout.addWidget(head)
+        area = QHBoxLayout()
+        area.setContentsMargins(18, 18, 18, 14)
+        area.setSpacing(14)
+        layout.addLayout(area, 1)
+
+        def panel(weight):
+            frame = QFrame()
+            frame.setObjectName("panel")
+            box = QVBoxLayout(frame)
+            box.setContentsMargins(17, 18, 17, 18)
+            box.setSpacing(12)
+            area.addWidget(frame, weight)
+            return box
+
+        chat = panel(28)
+        chat.addWidget(label("Conversation", "heading"))
+        self.mode = QComboBox()
+        self.mode.addItems(["Exemple local  ·  sans clé", "Assistant IA"])
+        self.mode.currentIndexChanged.connect(self.change_mode)
+        chat.addWidget(self.mode)
+        self.chat = QTextBrowser()
+        self.chat.setOpenLinks(False)
+        chat.addWidget(self.chat, 1)
+        self.prompt = QPlainTextEdit()
+        self.prompt.setPlaceholderText("Décrivez un objet ou une modification…")
+        self.prompt.setFixedHeight(92)
+        chat.addWidget(self.prompt)
+        self.send = button("Envoyer", self.submit, True)
+        chat.addWidget(self.send)
+        self.note = label("Aucun appel à une API.", wrap=True)
+        chat.addWidget(self.note)
+
+        view = panel(44)
+        self.badge = label("Exemple", "tag")
+        view.addLayout(row(label("Montage", "heading"), None, self.badge))
+        self.preview = label("", "preview", True)
+        self.preview.setAlignment(CENTER)
+        self.preview.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored
+        )
+        self.preview.setMinimumHeight(140)
+        view.addWidget(self.preview, 1)
+        self.preview.installEventFilter(self)
+        self.prev = button("‹  Préc.", lambda: self.show_step(self.index - 1))
+        self.next = button("Suiv.  ›", lambda: self.show_step(self.index + 1))
+        self.highlight = QCheckBox("Ajouts en rose")
+        self.highlight.toggled.connect(lambda: self.show_step(self.index))
+        view.addLayout(row(self.prev, self.next, None, self.highlight))
+        self.instruction = label("", "step", True)
+        view.addWidget(self.instruction)
+        self.parts = label("", "secondary", True)
+        self.parts.setMaximumHeight(65)
+        view.addWidget(self.parts)
+        self.open_notice = button(
+            "Notice", lambda: self.open_file(self.current.folder / "notice.html")
+        )
+        self.folder = button("Dossier", lambda: self.open_file(self.current.folder))
+        self.launch = button("Ouvrir dans Studio", self.open_studio, True)
+        self.launch.setMinimumWidth(
+            self.launch.fontMetrics().horizontalAdvance("Ouvrir dans Studio") + 50
+        )
+        view.addLayout(row(self.open_notice, self.folder, self.launch))
+
+        inv = panel(28)
+        self.total = label("", "tag")
+        inv.addLayout(row(label("Mon set", "heading"), None, self.total))
+        self.counter = label("")
+        inv.addWidget(self.counter)
+        self.gauge = QProgressBar()
+        self.gauge.setTextVisible(False)
+        inv.addWidget(self.gauge)
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["Pièce", "Couleur", "Total", "Reste"])
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setShowGrid(False)
+        self.table.verticalHeader().setDefaultSectionSize(34)
+        self.table.setMinimumWidth(222)
+        inv.addWidget(self.table, 1)
+        inv.addWidget(label("Codes LDraw · Stock du modèle entier", wrap=True))
+        self.more = button("+ Ajouter", self.manual)
+        self.less = button("Retirer la ligne", self.remove)
+        self.load = button("Importer CSV / XML", self.import_file)
+        self.save = button("Enregistrer", self.save_file)
+        self.example = button("Set exemple", self.example_set)
+        self.empty = button("Set vide", self.clear_set)
+        inv.addLayout(row(self.more, self.less))
+        inv.addLayout(row(self.load, self.save))
+        inv.addLayout(row(self.example, self.empty))
+        self.status = label("")
+        layout.addLayout(row(label("  "), self.status, None))
+        self.example_set()
+
+    def say(self, who, text):
+        color = "#067461" if who == "Astra" else "#375273"
+        self.chat.append(
+            f'<p style="color:{color}"><b>{who}</b></p><p style="line-height:135%">{escape(text).replace(chr(10), "<br>")}</p><br>'
+        )
+        self.chat.verticalScrollBar().setValue(self.chat.verticalScrollBar().maximum())
+
+    def change_mode(self):
+        self.history.clear()
+        self.chat.clear()
+        local = self.mode.currentIndex() == 0
+        self.note.setText(
+            "Aucun appel à une API."
+            if local
+            else "Le fournisseur reçoit le stock, le contexte récent et la demande."
+        )
+        self.prompt.setPlainText(PROMPT if local else "")
+        self.say(
+            "Astra",
+            "Envoyez la demande pour construire la maison avec le set d’exemple."
+            if local
+            else "Que souhaitez-vous construire avec ce set ? Vous pourrez ensuite demander des modifications.",
+        )
+
+    def clear_set(self):
+        self.mode.setCurrentIndex(1)
+        self.reset_set(Counter())
+
+    def example_set(self):
+        self.mode.setCurrentIndex(0)
+        self.reset_set(read_stock(EXAMPLE), True)
+
+    def reset_set(self, stock, example=False):
+        self.stock = stock
+        self.current = None
+        self.change_mode()
+        self.refresh()
+        self.badge.setText("Exemple" if example else "En attente")
+        self.image = QPixmap(str(EXAMPLE.with_suffix(".png"))) if example else QPixmap()
+        self.scale_preview()
+        self.instruction.setText(
+            "La petite maison" if example else "Prêt pour une nouvelle construction"
+        )
+        self.parts.setText(
+            "Aperçu de l’exemple  ·  7 étapes  ·  19 pièces"
+            if example
+            else "Les étapes apparaîtront après validation."
+        )
+        for w in [
+            self.open_notice,
+            self.launch,
+            self.folder,
+            self.prev,
+            self.next,
+            self.highlight,
+        ]:
+            w.setEnabled(False)
+        self.status.setText(
+            "Prêt"
+            if (Path(os.environ["STUDIO_DIR"]) / "Studio.exe").exists()
+            else "Studio.exe introuvable. Vérifiez STUDIO_DIR pour ouvrir une maquette."
+        )
+
+    def refresh(self):
+        used = self.current.plan.usage() if self.current else Counter()
+        self.total.setText(f"{self.stock.total()} pièces")
+        self.counter.setText(
+            f"{used.total()} utilisées   ·   {self.stock.total() - used.total()} disponibles"
+        )
+        self.gauge.setRange(0, 1000)
+        self.gauge.setValue(round(1000 * used.total() / max(1, self.stock.total())))
+        self.table.setRowCount(len(self.stock))
+        for i, ((p, c), q) in enumerate(sorted(self.stock.items())):
+            for j, value in enumerate([p, c, q, q - used[p, c]]):
+                cell = QTableWidgetItem(str(value))
+                cell.setTextAlignment(CENTER)
+                if j == 1:
+                    shades = {
+                        0: "#101820",
+                        1: "#0054be",
+                        2: "#24793d",
+                        4: "#c81908",
+                        14: "#f1cc36",
+                        15: "#f4f4f4",
+                    }
+                    if c in shades:
+                        mark = QPixmap(12, 12)
+                        mark.fill(QColor(shades[c]))
+                        cell.setIcon(QIcon(mark))
+                if j == 3:
+                    cell.setForeground(QColor("#00715e" if value else "#718290"))
+                self.table.setItem(i, j, cell)
+
+    def manual(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Ajouter au set")
+        form = QFormLayout(dialog)
+        part = QLineEdit()
+        part.setPlaceholderText("3001")
+        color = QSpinBox()
+        color.setRange(0, 999999)
+        quantity = QSpinBox()
+        quantity.setRange(1, 999999)
+        form.addRow("Référence LDraw", part)
+        form.addRow("Couleur LDraw", color)
+        form.addRow("Quantité", quantity)
+        actions = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        actions.accepted.connect(dialog.accept)
+        actions.rejected.connect(dialog.reject)
+        actions.button(QDialogButtonBox.StandardButton.Cancel).setText("Annuler")
+        form.addRow(actions)
+        if dialog.exec():
+            stock = self.stock.copy()
+            try:
+                add(stock, key(part.text(), color.value()), quantity.value())
+            except ValueError as exc:
+                return self.warn(exc)
+            self.reset_set(stock)
+
+    def remove(self):
+        i = self.table.currentRow()
+        if i < 0:
+            return self.warn("Sélectionnez une ligne.")
+        stock = self.stock.copy()
+        del stock[sorted(stock)[i]]
+        self.reset_set(stock)
+
+    def import_file(self):
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Remplacer le set", "", "Inventaire (*.csv *.xml)"
+        )
+        if filename:
+            try:
+                stock = read_stock(Path(filename), bricklink)
+            except (OSError, ValueError, csv.Error) as exc:
+                return self.warn(exc)
+            self.reset_set(stock)
+            self.mode.setCurrentIndex(1)
+
+    def save_file(self):
+        filename, _ = QFileDialog.getSaveFileName(
+            self, "Enregistrer le set", "set.csv", "Inventaire (*.csv)"
+        )
+        if filename:
+            path = Path(filename)
+            try:
+                with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+                    new = Path(tmp) / "set.csv"
+                    write_stock(new, self.stock)
+                    new.replace(path)
+            except OSError as exc:
+                self.warn(exc)
+
+    def warn(self, text):
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Astra")
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText(str(text))
+        dialog.exec()
+
+    def configure(self):
+        path = ROOT / "config.json"
+        if os.name != "nt" or not path.is_file():
+            self.open_file(path)
+            return
+        try:
+            subprocess.Popen(
+                [
+                    str(Path(os.environ["SystemRoot"]) / "System32" / "notepad.exe"),
+                    str(path),
+                ]
+            )
+        except OSError:
+            self.open_file(path)
+
+    def open_file(self, path):
+        if not path.exists() or not QDesktopServices.openUrl(
+            QUrl.fromLocalFile(str(path))
+        ):
+            self.warn(f"Ouverture impossible. Vérifiez le fichier {path}.")
+
+    def open_studio(self):
+        try:
+            api().open_in_studio(str(self.current.folder / "modele.io"))
+        except (ValueError, OSError) as exc:
+            self.warn(
+                f"Ouverture impossible. Vérifiez Studio.exe et STUDIO_DIR.\n{exc}"
+            )
+
+    def submit(self):
+        if self.worker:
+            return
+        self.request = self.prompt.toPlainText().strip()
+        if not self.request or len(self.request) > 4000:
+            return self.warn("Saisissez entre 1 et 4 000 caractères.")
+        self.say("Vous", self.request)
+        self.prompt.clear()
+        self.worker = Worker(
+            self.request,
+            self.stock.copy(),
+            self.history.copy(),
+            self.mode.currentIndex() == 0,
+            self.output,
+        )
+        self.worker.progress.connect(self.status.setText)
+        self.worker.finished.connect(self.finished)
+        self.busy(True)
+        self.worker.start()
+
+    def busy(self, flag):
+        for w in [
+            self.more,
+            self.less,
+            self.load,
+            self.save,
+            self.example,
+            self.empty,
+            self.prompt,
+            self.send,
+            self.mode,
+            self.settings,
+        ]:
+            w.setEnabled(not flag)
+        self.send.setText("Construction en cours…" if flag else "Envoyer")
+
+    def finished(self):
+        job = self.worker
+        self.worker = None
+        self.busy(False)
+        job.deleteLater()
+        if job.error:
+            self.say("Astra", job.error)
+            self.prompt.setPlainText(self.request)
+            self.status.setText("Aucun changement du stock ni de la maquette.")
+            return
+        result = job.result
+        self.say("Astra", result.plan.message)
+        self.history.extend(
+            [
+                {"role": "user", "content": self.request},
+                {"role": "assistant", "content": result.plan.model_dump_json()},
+            ]
+        )
+        self.history = self.history[-6:]
+        if not result.folder:
+            self.status.setText("Réponse sans modification de la maquette.")
+            return
+        self.current = result
+        self.refresh()
+        self.show_step(len(result.plan.steps) - 1)
+        for w in [self.open_notice, self.launch, self.folder, self.highlight]:
+            w.setEnabled(True)
+        self.status.setText(
+            "Contrôles réussis   ·   Stock, collisions, connexions et couleurs   ·   "
+            + result.folder.name
+        )
+
+    def show_step(self, index):
+        if not self.current:
+            return
+        self.index = index
+        steps = self.current.plan.steps
+        step = steps[index]
+        self.prev.setEnabled(index > 0)
+        self.next.setEnabled(index < len(steps) - 1)
+        self.badge.setText(f"Étape {index + 1} / {len(steps)}")
+        self.instruction.setText(step.label)
+        items = legend(api(), step)
+        self.parts.setToolTip("\n".join(items))
+        self.parts.setText(
+            "   •   ".join(items[:3]) + ("   …" if len(items) > 3 else "")
+        )
+        prefix = "ajouts" if self.highlight.isChecked() else "etape"
+        self.image = QPixmap(str(self.current.folder / f"{prefix}-{index + 1:02}.png"))
+        self.scale_preview()
+
+    def scale_preview(self):
+        if self.image.isNull():
+            self.preview.setText("Aucune maquette")
+        else:
+            self.preview.setPixmap(
+                self.image.scaled(
+                    self.preview.size() - QSize(22, 22),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+
+    def eventFilter(self, obj, event):
+        if event.type() == QEvent.Type.Resize and obj is self.preview:
+            self.scale_preview()
+        return super().eventFilter(obj, event)
+
+    def closeEvent(self, event):
+        if self.worker:
+            event.ignore()
+            self.status.setText(
+                "Attendez la fin du traitement avant de fermer l’atelier."
+            )
+        else:
+            super().closeEvent(event)

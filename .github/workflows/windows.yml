@@ -1,0 +1,25 @@
+name: Bureau Windows
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  bureau:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer les dépendances
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe installer.py
+      - name: Vérifier la fenêtre, les inventaires, le contrat IA et Caveman
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          .venv\Scripts\python.exe -c "from installer import CAVE; assert CAVE.exists()"
+          .venv\Scripts\python.exe -m unittest tests.test_core -v

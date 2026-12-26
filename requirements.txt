@@ -1,0 +1,7 @@
+PySide6-Essentials==6.12.1
+defusedxml==0.7.1
+httpx==0.28.1
+mcp==1.29.0
+numpy==2.3.5
+pydantic==2.13.4
+Pillow==13.0.0
