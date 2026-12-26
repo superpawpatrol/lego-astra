@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFrame,
     QHBoxLayout,
+    QInputDialog,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (
 from .canvas import Canvas
 from .export import build
 from .gui import button, label, row
+from .projects import Group
 from .scene import Scene, revise
 
 
@@ -60,6 +62,11 @@ class Workshop(QDialog):
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1160, 735)
         self.stack = []
+        self.groups = (
+            parent.sessions.groups.copy()
+            if parent.current and plan == parent.current.plan
+            else []
+        )
         self.job = self.new_result = None
         self.selection_ids = set()
         self.timer = QTimer(self)
@@ -173,6 +180,15 @@ class Workshop(QDialog):
         self.solo = QCheckBox("Isoler")
         self.ask = button("Modifier avec l’IA", self.prepare)
         panel.addLayout(row(self.solo, self.ask))
+        self.subsets = QComboBox()
+        self.subsets.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.subsets.setMinimumContentsLength(12)
+        self.subsets.setAccessibleName("Sous-ensembles")
+        self.subsets.activated.connect(self.subset)
+        self.group_btn = button("+ Groupe", self.group)
+        panel.addLayout(row(self.subsets, self.group_btn))
         for ctrl in [self.solo, self.pink, self.xray, self.diagnose]:
             ctrl.toggled.connect(self.display)
         for ctrl in [self.cut, self.spread]:
@@ -232,7 +248,35 @@ class Workshop(QDialog):
             b.setAutoDefault(False)
         self.load(self.canvas.scene, step, set())
 
+    def subset(self, index):
+        if index:
+            ids = self.groups[index - 1].ids
+            self.seek(max(self.canvas.step, int(self.canvas.scene.steps[max(ids) - 1])))
+            self.reveal(set(ids))
+            self.subsets.setCurrentIndex(0)
+
+    def group(self):
+        self.pause()
+        name, ok = QInputDialog.getText(
+            self, "Nouveau sous-ensemble", "Nom du groupe de pièces"
+        )
+        if ok and name.strip():
+            c = self.canvas
+            self.stack.append((c.scene.plan, c.step, c.selected, self.groups))
+            self.groups = [
+                *self.groups,
+                Group(name=name.strip()[:100], ids=sorted(c.selected)),
+            ]
+            self.load(c.scene, c.step, c.selected)
+
     def load(self, scene, step, selected):
+        self.subsets.clear()
+        self.subsets.addItem(f"Sous-ensembles ({len(self.groups)})")
+        for group in self.groups:
+            self.subsets.addItem(group.name)
+            self.subsets.setItemData(
+                self.subsets.count() - 1, group.name, Qt.ItemDataRole.ToolTipRole
+            )
         self.canvas.ids = None
         self.canvas.scene = scene
         self.levels = sorted(set(scene.centers[:, 1]))
@@ -315,7 +359,7 @@ class Workshop(QDialog):
         if ids & self.checks.loose:
             text += f"\nHors du groupe principal · {len(ids & self.checks.loose)}"
         self.info.setText(text)
-        for w in (self.editors, self.solo, self.ask, self.clear):
+        for w in (self.editors, self.solo, self.ask, self.clear, self.group_btn):
             w.setEnabled(bool(ids))
         self.display()
 
@@ -364,20 +408,28 @@ class Workshop(QDialog):
         except Exception as exc:  # noqa: BLE001 — la scène d'origine reste en place
             QMessageBox.warning(self, "Geste impossible", str(exc)[:400])
             return
-        self.stack.append((c.scene.plan, c.step, c.selected))
+        self.stack.append((c.scene.plan, c.step, c.selected, self.groups))
         step = c.step
         if change.get("delete"):
+            kept = [i for i in range(1, len(c.scene.rows) + 1) if i not in c.selected]
+            remap = {old: new for new, old in enumerate(kept, 1)}
+            self.groups = [
+                Group(name=g.name, ids=ids)
+                for g in self.groups
+                if (ids := [remap[i] for i in g.ids if i in remap])
+            ]
             step = max(1, len(updated.plan.steps) - (len(c.scene.plan.steps) - step))
         self.load(updated, step, set() if change.get("delete") else c.selected)
 
     def revert(self, all_changes=False):
         self.pause()
-        plan, step, ids = self.stack[0 if all_changes else -1]
+        plan, step, ids, groups = self.stack[0 if all_changes else -1]
         scene = Scene(plan)
         if all_changes:
             self.stack.clear()
         else:
             self.stack.pop()
+        self.groups = groups
         self.load(scene, step, ids)
 
     def prepare(self):

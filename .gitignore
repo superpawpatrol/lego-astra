@@ -9,3 +9,4 @@ __pycache__/
 correspondances.local.json
 journal.local.json
 *.sqlite3*
+*.astra

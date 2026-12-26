@@ -1,4 +1,4 @@
-# Astra 1.4.0 · Atelier de construction
+# Astra 1.5.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Vous pouvez essayer une petite maison sans compte ni clé. Pour imaginer d’autres objets, connectez le modèle de votre choix.
 
@@ -15,6 +15,45 @@ Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra
 3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/main.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
 4. Double-cliquez sur **Installer.cmd** avec Internet disponible. Attendez la mention « Installation terminee ». Cette opération télécharge les dépendances dans le dossier du projet. Elle ne modifie pas Studio.
 5. Pour chaque utilisation, double-cliquez sur **Lancer.cmd**. Laissez la console ouverte pendant la session.
+
+## Mes projets · Nouveautés de la version 1.5
+
+### Enregistrer et reprendre
+
+1. Lancez une construction ou ouvrez simplement un inventaire. Cliquez sur **Mes projets** dans la barre du haut et donnez un nom à votre projet.
+2. Choisissez **Enregistrer sous…** et conservez l’extension `.astra`. Pour retrouver votre travail sur un autre ordinateur, copiez ce fichier et installez Astra et Studio sur cet ordinateur.
+3. Utilisez **Mes projets → Ouvrir…** pour choisir le fichier. Astra retrouve le stock, la conversation, le texte non envoyé, les versions, les sous-ensembles, l’étape affichée, les ajouts en rose et, le cas échéant, la sélection préparée pour l’IA.
+4. Si le projet contient une maquette, Astra la reconstruit localement et contrôle chaque étape avant de remplacer le montage courant. La réouverture peut donc prendre plusieurs minutes sur le phare. **Annuler** demande l’arrêt au prochain point de contrôle. Aucun appel IA ne part pendant l’ouverture, l’import ou la restauration.
+5. Pour reprendre après une fermeture, ouvrez **Mes projets**, choisissez une **Sauvegarde automatique** et cliquez sur **Reprendre**. Astra crée une copie de travail et laisse la reprise choisie intacte.
+
+La sauvegarde automatique écrit une reprise compacte dans `sorties/reprises` après une courte pause de saisie, après validation et à la fermeture. Chaque session a son propre fichier. Les rendus sont régénérés à la reprise. Le fichier portable que vous avez ouvert reste inchangé tant que vous ne choisissez pas explicitement **Enregistrer sous…** avec le même nom. Pour une mise à jour, conservez vos fichiers `.astra` et, si vous le souhaitez, recopiez aussi le dossier `sorties/reprises`. Les gestes non validés dans l’atelier 3D restent en mémoire uniquement.
+
+### Tester l’historique sans clé
+
+1. Cliquez sur **Maison** puis **Envoyer**. La première version doit contenir 19 pièces en sept étapes.
+2. Dans **Atelier 3D**, sélectionnez la pièce n° 19, cliquez sur **Retirer**, puis **Valider et exporter**. La deuxième version contient 18 pièces en six étapes.
+3. Ouvrez **Mes projets**, sélectionnez V2 et choisissez V1 dans **Comparer depuis**. Vérifiez le retrait de la cheminée 3005 noire et le retour d’une pièce au stock disponible. Les changements de position et de rotation sont indiqués en unités LDraw et degrés. Pour plusieurs pièces identiques, les rapprochements sont indicatifs.
+4. Sélectionnez V1 puis **Créer une variante** et nommez-la. La copie devient la version de travail. Vous pouvez aussi choisir **Restaurer**. Dans les deux cas, l’origine est indiquée et V2 reste disponible. Utilisez **+ Version** pour conserver un état nommé à tout moment, y compris avant la première construction.
+5. Dans l’atelier 3D, sélectionnez plusieurs pièces, cliquez sur **+ Groupe**, donnez un nom au sous-ensemble puis validez l’export. La liste **Sous-ensembles** permet de le sélectionner à nouveau. Une suppression renumérote les membres. Après une réécriture par l’IA, seuls les placements restés identiques sont associés automatiquement au groupe.
+
+### Importer une maquette de Studio ou d’une ancienne version d’Astra
+
+Ouvrez **Mes projets → Importer Studio / LDraw…** et choisissez un fichier `.io`, `.ldr` ou `.mpd`. Pour votre ancienne maison, vous pouvez sélectionner `modele.io` dans le dossier daté de la V1.4.
+
+| Option | Résultat |
+| --- | --- |
+| **Limiter au stock actuel** cochée | L’import est refusé si des pièces manquent. Si une construction est déjà active, le modèle importé s’ajoute à son historique. |
+| Option décochée | Un nouveau projet utilise exactement les pièces du modèle importé. Le stock restant est donc nul. La collection n’est pas modifiée. |
+
+Pour revenir de Studio, enregistrez vos modifications dans une copie du fichier, puis importez cette copie avec la limite de stock cochée. Astra vérifie les maquettes avant de créer le fichier portable. Si les placements du dossier actif ont changé dans Studio, réimportez le modèle modifié.
+
+Les étapes du modèle principal sont conservées. Les sous-modèles intégrés deviennent des groupes sélectionnables à l’étape où ils sont placés. Les exports utilisent des placements individuels. Les étapes internes d’un sous-modèle et les mises en page propres à Studio ne sont pas reproduites. Les limites restent de 1 200 pièces et 200 étapes, avec coordonnées entières et rotations verticales par quarts de tour. Les pièces personnalisées intégrées au fichier, la géométrie libre, les références externes et les transformations incompatibles sont refusées. Un refus laisse le montage courant intact.
+
+### Ce que contient le fichier
+
+Le format `.astra` est une archive ZIP versionnée. Il contient les inventaires initial, utilisé et restant, les états de l’historique et, pour le montage validé actif, les modèles Studio et LDraw, le plan, la notice HTML, les PNG et les rapports de contrôle. Les versions antérieures sont conservées sous forme de plans et d’états de travail. Pour consulter directement les documents, décompressez une **copie** renommée en `.zip` et ouvrez le dossier `export`. Astra vérifie la structure et l’intégrité du projet avant de l’utiliser. Les documents joints ne sont pas exécutés à l’ouverture.
+
+**Confidentialité.** Les profils IA, le fichier de configuration et les clés du coffre Windows sont exclus. L’archive contient vos messages, le contexte récent de la conversation et le texte en attente, en clair. N’y saisissez aucun secret et vérifiez le contenu avant de partager un projet. À la reprise, Astra utilise le fournisseur configuré sur votre PC. Un prochain envoi peut lui transmettre le contexte restauré.
 
 ## Atelier 3D · Nouveautés de la version 1.4
 

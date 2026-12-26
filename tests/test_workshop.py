@@ -199,6 +199,23 @@ class Interface(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(set(np.unique(c.ids)), {0, 1})
 
+    def test_named_subset_remap_and_undo(self):
+        d = self.d
+        d.select({2})
+        with patch("astra.workshop.QInputDialog.getText", return_value=("Toit", True)):
+            d.group_btn.click()
+        self.assertEqual(d.groups[0].name, "Toit")
+        d.select({1})
+        d.edit(delete=True)
+        self.assertEqual(d.groups[0].ids, [1])
+        d.revert()
+        d.seek(1)
+        d.subset(1)
+        self.assertEqual(d.canvas.selected, {2})
+        self.assertEqual(d.canvas.step, 2)
+        d.revert(True)
+        self.assertFalse(d.groups)
+
     def test_playback_draft_and_undo(self):
         d = self.d
         d.play.click()

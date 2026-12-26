@@ -46,6 +46,7 @@ from .export import is_large, legend
 from .import_dialog import ImportDialog
 from .plan import house
 from .profiles import PROVIDERS, read_profiles
+from .projects import reassign
 from .providers import Config
 from .settings import ConnectionTest, Journal, Settings
 from .stock import add, key, read_stock, write_stock
@@ -165,11 +166,14 @@ class Window(QMainWindow):
         self.collection = button("Ma collection", self.open_collection)
         self.logs = button("Activité IA", self.open_journal)
         self.settings = button("Configuration IA", self.configure)
+        self.projects_button = button("Mes projets", self.open_projects)
+        self.project_name = label("", "product")
         bar = row(
             mark,
             label("ASTRA", "brand"),
-            label("   /   Atelier de construction", "product"),
+            self.project_name,
             None,
+            self.projects_button,
             self.collection,
             self.logs,
             self.test_button,
@@ -287,9 +291,26 @@ class Window(QMainWindow):
         inv.addWidget(self.tower)
         self.status = label("")
         layout.addLayout(row(label("  "), self.status, None))
-        self.example_set()
+        from .project_ui import Sessions
 
-    def say(self, who, text):
+        self.sessions = Sessions(self)
+        self.sessions.loading = True
+        self.example_set()
+        self.sessions.loading = False
+
+    def open_projects(self):
+        from .project_ui import ProjectsDialog
+
+        if self.worker or self.connection:
+            return
+        dialog = ProjectsDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def say(self, who, text, *, keep=True):
+        if keep:
+            self.sessions.messages.append((who, text))
+            self.sessions.dirty()
         color = "#067461" if who == "Astra" else "#375273"
         self.chat.append(
             f'<p style="color:{color}"><b>{who}</b></p><p style="line-height:135%">{escape(text).replace(chr(10), "<br>")}</p><br>'
@@ -314,14 +335,26 @@ class Window(QMainWindow):
     def clear_selection(self):
         self.selection = None
         self.unlock.hide()
+        self.sessions.dirty()
 
     def change_mode(self):
         self.clear_selection()
         self.history.clear()
-        self.chat.clear()
         local = self.mode.currentIndex() == 0
         self.profile_hint()
         self.prompt.setPlainText(PROMPT if local else "")
+        if self.current:
+            if not local:
+                self.history = [
+                    {"role": "user", "content": "Reprends la maquette de référence."},
+                    {
+                        "role": "assistant",
+                        "content": self.current.plan.model_dump_json(),
+                    },
+                ]
+            return
+        self.chat.clear()
+        self.sessions.messages = []
         self.say(
             "Astra",
             "Envoyez la demande pour construire la maison avec le set d’exemple."
@@ -330,20 +363,19 @@ class Window(QMainWindow):
         )
 
     def clear_set(self):
-        self.mode.setCurrentIndex(1)
-        self.reset_set(Counter())
+        self.reset_set(Counter(), mode=1)
 
     def example_set(self):
-        self.mode.setCurrentIndex(0)
-        self.reset_set(read_stock(EXAMPLE), True)
+        self.reset_set(read_stock(EXAMPLE), True, mode=0)
 
     def tower_set(self):
-        self.mode.setCurrentIndex(0)
-        self.reset_set(read_stock(ROOT / "examples/phare.csv"))
+        if not self.reset_set(read_stock(ROOT / "examples/phare.csv"), mode=0):
+            return
         self.demo = lighthouse()
         self.open3d.setEnabled(True)
         self.prompt.setPlainText("Construis la tour du phare.")
         self.chat.clear()
+        self.sessions.messages = []
         self.say(
             "Astra",
             "Le phare comprend 1 200 briques et 200 étapes. Prévoyez plusieurs minutes pour les contrôles et les images.",
@@ -352,7 +384,24 @@ class Window(QMainWindow):
         self.parts.setText("40 rangs · 1 200 pièces · 200 étapes")
         self.preview.setText("Envoyez la demande pour lancer la construction.")
 
-    def reset_set(self, stock, example=False):
+    def reset_set(self, stock, example=False, mode=None, editing=False):
+        if not self.sessions.loading and not (
+            editing
+            and not self.current
+            and not self.sessions.versions
+            and not self.demo
+            and not self.sessions.messages[1:]
+        ):
+            if not self.sessions.flush():
+                self.warn(
+                    "Impossible de sauvegarder la reprise. Le set reste inchangé."
+                )
+                return False
+            self.sessions.start()
+        if mode is not None:
+            self.mode.blockSignals(True)
+            self.mode.setCurrentIndex(mode)
+            self.mode.blockSignals(False)
         self.stock = stock
         self.from_collection = False
         self.demo = house() if example else None
@@ -387,6 +436,7 @@ class Window(QMainWindow):
             if (Path(os.environ["STUDIO_DIR"]) / "Studio.exe").exists()
             else "Studio.exe introuvable. Vérifiez STUDIO_DIR pour ouvrir une maquette."
         )
+        return True
 
     def refresh(self):
         used = self.current.plan.usage() if self.current else Counter()
@@ -444,7 +494,7 @@ class Window(QMainWindow):
                 add(stock, key(part.text(), color.value()), quantity.value())
             except ValueError as exc:
                 return self.warn(exc)
-            self.reset_set(stock)
+            self.reset_set(stock, editing=True)
 
     def remove(self):
         i = self.table.currentRow()
@@ -452,7 +502,7 @@ class Window(QMainWindow):
             return self.warn("Sélectionnez une ligne.")
         stock = self.stock.copy()
         del stock[sorted(stock)[i]]
-        self.reset_set(stock)
+        self.reset_set(stock, editing=True)
 
     def open_collection(self):
         try:
@@ -462,9 +512,9 @@ class Window(QMainWindow):
         dialog.finished.connect(dialog.deleteLater)
         if dialog.exec():
             if dialog.stock is not None:
-                self.reset_set(dialog.stock)
+                if not self.reset_set(dialog.stock, mode=1):
+                    return
                 self.from_collection = True
-                self.mode.setCurrentIndex(1)
                 self.status.setText("Sélection chargée depuis la collection.")
             else:
                 self.status.setText(
@@ -488,8 +538,7 @@ class Window(QMainWindow):
                     stock = read_stock(path)
             except (OSError, ValueError, csv.Error) as exc:
                 return self.warn(exc)
-            self.reset_set(stock)
-            self.mode.setCurrentIndex(1)
+            self.reset_set(stock, mode=1)
 
     def save_file(self):
         filename, _ = QFileDialog.getSaveFileName(
@@ -655,7 +704,8 @@ class Window(QMainWindow):
                     "content": dialog.new_result.plan.model_dump_json(),
                 },
             ]
-            self.show_result(dialog.new_result)
+            self.sessions.groups = dialog.groups
+            self.show_result(dialog.new_result, "Modification 3D")
         elif dialog.selection_ids:
             self.target_selection(dialog.canvas.scene.plan, dialog.selection_ids)
         elif self.current and not self.selection and not dialog.stack:
@@ -705,6 +755,7 @@ class Window(QMainWindow):
         self.open3d.setEnabled(not flag and bool(self.current or self.demo))
         self.unlock.setEnabled(not flag)
         for w in [
+            self.projects_button,
             self.collection,
             self.more,
             self.less,
@@ -731,7 +782,7 @@ class Window(QMainWindow):
         self.busy(False)
         job.deleteLater()
         if job.error:
-            self.say("Astra", job.error)
+            self.say("Astra", job.error, keep=False)
             self.prompt.setPlainText(self.request)
             self.status.setText("Aucun changement du stock ni de la maquette.")
             return
@@ -750,9 +801,16 @@ class Window(QMainWindow):
             self.status.setText("Réponse sans modification de la maquette.")
             return
         self.clear_selection()
-        self.show_result(result)
+        self.sessions.groups = reassign(
+            self.sessions.groups,
+            self.current.plan if self.current else None,
+            result.plan,
+        )
+        self.show_result(
+            result, "Construction IA" if self.mode.currentIndex() else "Exemple local"
+        )
 
-    def show_result(self, result):
+    def show_result(self, result, revision=None):
         self.open3d.setEnabled(True)
         self.current = result
         self.refresh()
@@ -763,6 +821,13 @@ class Window(QMainWindow):
             "Contrôles réussis   ·   Stock, collisions, connexions et couleurs   ·   "
             + result.folder.name
         )
+        if revision:
+            try:
+                self.sessions.checkpoint(revision)
+            except ValueError as exc:
+                self.status.setText(
+                    "Export réussi. Version non enregistrée · " + str(exc)[:130]
+                )
 
     def show_step(self, index):
         if not self.current:
@@ -771,6 +836,7 @@ class Window(QMainWindow):
         if not 0 <= index < len(steps):
             return
         self.index = index
+        self.sessions.dirty()
         self.jump.blockSignals(True)
         self.jump.setRange(1, len(steps))
         self.jump.setSuffix(f" / {len(steps)}")
@@ -820,5 +886,19 @@ class Window(QMainWindow):
             self.status.setText(
                 "Attendez la fin du traitement avant de fermer l’atelier."
             )
+        elif not self.sessions.flush():
+            if (
+                QMessageBox.question(
+                    self,
+                    "Reprise non enregistrée",
+                    "La sauvegarde automatique a échoué. Fermer et perdre les changements non enregistrés ?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                == QMessageBox.StandardButton.Yes
+            ):
+                event.accept()
+            else:
+                event.ignore()
         else:
             super().closeEvent(event)
