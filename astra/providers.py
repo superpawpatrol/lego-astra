@@ -1,5 +1,6 @@
 """Clients JSON Chat Completions et Messages. Une seule destination par requête."""
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -171,6 +172,33 @@ def problem(code):
     return advice.get(code, "Vérifiez l’adresse, le modèle et l’état du service.")
 
 
+def visual_content(cfg, text, images):
+    """Encoder les images traitées en mémoire selon le protocole du profil actif."""
+    native = cfg.provider == "anthropic"
+    blocks = []
+    for image in images:
+        data = base64.b64encode(image).decode("ascii")
+        if native:
+            blocks.append(
+                {
+                    "type": "image",
+                    "source": {
+                        "type": "base64",
+                        "media_type": "image/jpeg",
+                        "data": data,
+                    },
+                }
+            )
+        else:
+            blocks.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": "data:image/jpeg;base64," + data},
+                }
+            )
+    return [*blocks, {"type": "text", "text": text}]
+
+
 def complete(cfg: Config, messages: list[dict]) -> str:
     return _request(cfg, messages)[0]
 
@@ -186,7 +214,10 @@ def probe(cfg: Config) -> str:
 
 
 def _request(cfg: Config, messages: list[dict], *, probe_mode=False) -> tuple[str, str]:
-    with measure(cfg, "Test" if probe_mode else "Génération") as usage:
+    visual = any(isinstance(m.get("content"), list) for m in messages)
+    with measure(
+        cfg, "Test" if probe_mode else "Vision" if visual else "Génération"
+    ) as usage:
         return _send(cfg, messages, probe_mode, usage)
 
 
@@ -257,6 +288,12 @@ def _send(cfg, messages, probe_mode, usage):
     except ProviderError:
         raise
     except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in (400, 404, 413, 415, 422) and any(
+            isinstance(m.get("content"), list) for m in messages
+        ):
+            raise ProviderError(
+                f"HTTP {exc.response.status_code} · Requête visuelle refusée. Vérifiez que le modèle accepte les images, la taille et la limite de jetons. {problem(exc.response.status_code)}"
+            ) from None
         raise ProviderError(
             f"HTTP {exc.response.status_code} · {problem(exc.response.status_code)}"
         ) from None
