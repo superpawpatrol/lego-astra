@@ -11,7 +11,7 @@ from .operations import Blueprint, Module, bounds, expand
 from .optimise import Policy, fit
 from .plan import MAX_STEPS, Plan
 from .projects import Group
-from .providers import Config, ProviderError, complete
+from .providers import Config, ProviderError, complete, visual_content
 from .quality import Snapshot
 from .stock import check_stock
 from .studio import ROOT, catalogue
@@ -258,9 +258,11 @@ def suggest(
     repair=None,
     policy=Policy.EXACT,
     config=ROOT / "config.json",
+    images=(),
+    validate=None,
 ):
     """Une révision ciblée ne peut remplacer que le module demandé."""
-    cfg = Config.load(config)
+    cfg = config if isinstance(config, Config) else Config.load(config)
     data, mode = encode(rows, cfg.caveman)
     system = RULES + f"\nStock vérifié ({mode}) · {data}"
     if repair is not None:
@@ -277,7 +279,16 @@ def suggest(
         progress(
             f"Architecte · {cfg.provider} · proposition {attempt + 1}/{cfg.attempts}"
         )
-        answer = complete(cfg, base + feedback)
+        messages = base + feedback
+        if images and not attempt:
+            messages = [
+                base[0],
+                {
+                    "role": "user",
+                    "content": visual_content(cfg, base[1]["content"], images),
+                },
+            ]
+        answer = complete(cfg, messages)
         if attempt or repair is not None:
             mark_correction()
         try:
@@ -288,7 +299,10 @@ def suggest(
                 modules = current.modules.copy()
                 modules[repair] = replacement
                 program = Blueprint(message=current.message, modules=modules)
-            return fit(program, rows, policy)
+            proposal = fit(program, rows, policy)
+            if validate:
+                validate(proposal)
+            return proposal
         except ProviderError:
             raise
         except ValueError as exc:

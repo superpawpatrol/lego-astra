@@ -212,7 +212,7 @@ class Window(QMainWindow):
         self.prompt.setFixedHeight(92)
         chat.addWidget(self.prompt)
         self.send = button("Envoyer", self.submit)
-        self.architect = button("Architecte V2.1", self.open_designer, True)
+        self.architect = button("Architecte V2.2", self.open_designer, True)
         self.architect.setToolTip(
             "Proposer un plan paramétrique et valider avant le montage. Les modifications ciblées utilisent Envoyer."
         )
@@ -692,7 +692,7 @@ class Window(QMainWindow):
             self.prompt.clear()
             self.sessions.groups = proposal.groups
             self.sessions.program = proposal.program
-            self.show_result(result, "Architecte V2.1")
+            self.show_result(result, "Architecte V2.2")
         dialog.deleteLater()
 
     def open_workshop(self):

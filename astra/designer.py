@@ -60,7 +60,7 @@ class Designer(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.w = parent
-        self.setWindowTitle("Astra 2.1 · Architecte")
+        self.setWindowTitle("Astra 2.2 · Architecte")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1140, 745)
         self.local = parent.mode.currentIndex() == 0
@@ -69,6 +69,7 @@ class Designer(QDialog):
         self.excluded = []
         self.canvas = self.job = self.result = None
         self.previous = None
+        self.vision_dialog = None
         self.problem = ""
         self.request = ""
         self.saved = parent.sessions.program
@@ -104,11 +105,21 @@ class Designer(QDialog):
             self.generate,
             True,
         )
+        self.vision_btn = button("Photo ou dessin", self.open_vision)
+        self.vision_btn.setToolTip(
+            "Comparer une référence avec un modèle 3D ou créer une mosaïque locale."
+        )
         self.edit_btn = button("Paramètres", self.edit)
         self.resume_btn = button("Reprendre le plan", self.resume)
         self.resume_btn.setVisible(bool(self.saved))
         layout.addLayout(
-            row(self.prompt, self.plan_btn, self.resume_btn, self.edit_btn)
+            row(
+                self.prompt,
+                self.vision_btn,
+                self.plan_btn,
+                self.resume_btn,
+                self.edit_btn,
+            )
         )
         self.policy = QComboBox()
         self.policy.addItems(
@@ -207,7 +218,37 @@ class Designer(QDialog):
         self.actions()
         self.finished.connect(self.dispose)
 
+    def open_vision(self):
+        from .vision_ui import VisionDialog
+
+        if not self.vision_dialog:
+            self.vision_dialog = VisionDialog(self)
+        dlg = self.vision_dialog
+        current = self.flow.proposal
+        if current and (not dlg.candidate or dlg.candidate[0] is not current):
+            dlg.display(
+                (
+                    current,
+                    self.rows,
+                    self.excluded,
+                    self.request,
+                    self.canvas.scene,
+                    current.program.message,
+                )
+            )
+        dlg.result_preview = None
+        if dlg.exec() and dlg.result_preview:
+            self.present(*dlg.result_preview)
+            self.prompt.setText(self.request)
+            self.actions()
+
     def dispose(self):
+        if self.vision_dialog:
+            if self.vision_dialog.canvas:
+                self.vision_dialog.canvas.close_engine()
+            self.vision_dialog.clear_image()
+            self.vision_dialog.deleteLater()
+            self.vision_dialog = None
         if self.canvas:
             self.canvas.close_engine()
         self.flow.close()
