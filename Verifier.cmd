@@ -1,8 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not defined STUDIO_DIR set "STUDIO_DIR=C:\Program Files\Studio 2.0"
 if not exist ".venv\Scripts\python.exe" (echo Lancez d'abord Installer.cmd & pause & exit /b 1)
+for /f "delims=" %%D in ('.venv\Scripts\python.exe -c "import astra.studio, os; print(os.environ['STUDIO_DIR'])"') do set "STUDIO_DIR=%%D"
 if not exist "%STUDIO_DIR%\Studio.exe" (echo Studio.exe absent. Verifiez STUDIO_DIR. & pause & exit /b 1)
 if not exist "%STUDIO_DIR%\data\StudioPartDefinition2.txt" (echo Bibliotheque Studio absente. & pause & exit /b 1)
 echo Tests de l'application et du montage sans appel IA payant...

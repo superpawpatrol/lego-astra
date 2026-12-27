@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from pydantic import ValidationError
 
 from .caveman import encode
+from .locations import DATA as ROOT
+from .locations import RESOURCES
 from .operations import Blueprint, Module, bounds, expand
 from .optimise import Policy, fit
 from .plan import MAX_STEPS, Plan
@@ -14,7 +16,7 @@ from .projects import Group
 from .providers import Config, ProviderError, complete, visual_content
 from .quality import Snapshot
 from .stock import check_stock
-from .studio import ROOT, catalogue
+from .studio import catalogue
 from .usage import mark_correction
 
 
@@ -119,7 +121,9 @@ def local_program(prompt):
             ],
         )
     if "pont" in prompt.lower() or "passerelle" in prompt.lower():
-        return Blueprint.model_validate_json((ROOT / "examples/pont.json").read_bytes())
+        return Blueprint.model_validate_json(
+            (RESOURCES / "examples/pont.json").read_bytes()
+        )
     if "phare" in prompt.lower():
         modules = []
         first = 0

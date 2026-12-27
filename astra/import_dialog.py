@@ -21,8 +21,9 @@ from PySide6.QtWidgets import (
 )
 
 from .inventory import analyse, collect, preferences, remember, report
+from .locations import DATA as ROOT
 from .stock import key
-from .studio import ROOT, api, mapping, thumbnail
+from .studio import api, mapping, thumbnail
 
 
 class ImportDialog(QDialog):

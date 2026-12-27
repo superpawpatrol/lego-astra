@@ -61,7 +61,7 @@ def vault(data, secret=None):
     except Exception as exc:  # noqa: BLE001 — ne jamais exposer la clé dans une erreur
         code = getattr(exc, "winerror", type(exc).__name__)
         raise ValueError(
-            f"Clé inaccessible dans le coffre Windows ({code}). Relancez Installer.cmd ou saisissez de nouveau la clé sur ce PC."
+            f"Clé inaccessible dans le coffre Windows ({code}). Relancez Astra ou saisissez de nouveau la clé sur ce PC."
         ) from None
 
 

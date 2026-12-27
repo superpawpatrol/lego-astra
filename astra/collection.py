@@ -8,6 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .stock import Stock, add, key
+from .storage import backup_db
 
 
 @dataclass
@@ -66,7 +67,13 @@ def database(path: Path):
                 part TEXT NOT NULL,color INTEGER NOT NULL, qty INTEGER NOT NULL CHECK(qty BETWEEN 1 AND 999999),
                 PRIMARY KEY(uid,part,color))""")
             db.execute("PRAGMA user_version=1")
-        elif version != 1:
+        elif version == 1:
+            # La réservation empêche une écriture concurrente pendant la copie.
+            backup_db(path)
+        if version in (0, 1):
+            db.execute("CREATE INDEX pieces_reference ON pieces(part,color)")
+            db.execute("PRAGMA user_version=2")
+        elif version != 2:
             raise ValueError(
                 "Cette collection requiert une version plus récente d’Astra."
             )

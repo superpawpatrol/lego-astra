@@ -6,10 +6,11 @@ from pathlib import Path
 
 from .caveman import encode
 from .export import Result, build
+from .locations import DATA as ROOT
 from .plan import MAX_PARTS, MAX_STEPS, Plan, house
 from .providers import Config, ProviderError, complete
 from .stock import Stock, check_stock
-from .studio import ROOT, catalogue
+from .studio import catalogue
 from .tower import lighthouse
 from .usage import mark_correction
 

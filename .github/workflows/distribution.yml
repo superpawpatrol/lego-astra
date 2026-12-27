@@ -1,0 +1,89 @@
+name: Distribution Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, v3.0-distribution-windows]
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - id: version
+        shell: pwsh
+        run: |
+          $v = python -c "from astra import __version__;print(__version__)"
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version incorrecte" }
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            if ($env:GITHUB_REF_NAME -ne "v$v") { throw "Tag incohérent" }
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE) { throw "Le tag doit appartenir à main" }
+          }
+          "value=$v" >> $env:GITHUB_OUTPUT
+      - name: Préparer les dépendances
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe installer.py
+          if ($LASTEXITCODE) { exit 1 }
+          .venv\Scripts\python.exe -m pip install pyinstaller==6.19.0
+          if ($LASTEXITCODE) { exit 1 }
+          git clone --quiet --depth 1 --branch bin-v5.1.0 https://github.com/JuliusBrussee/caveman.git build/caveman
+          if ((git -C build/caveman rev-parse HEAD) -ne '35c0b3066f039a5e49f07faec2585270da15e37f') { throw "Licence Caveman inattendue" }
+      - name: Tests de non-régression
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: .venv\Scripts\python.exe -m unittest discover -v
+      - name: Construire Astra.exe et le programme d’installation
+        run: |
+          .venv\Scripts\python.exe packaging_win\build.py
+          if ($LASTEXITCODE) { exit 1 }
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup --version=6.4.3 -y --no-progress }
+          & $compiler /Qp "/DVersion=${{ steps.version.outputs.value }}" packaging_win\Astra.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $installer = Get-Item dist\Astra-*-Windows-x64.exe
+          $checksum = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$checksum  $($installer.Name)" | Set-Content "$($installer.FullName).sha256" -Encoding ascii
+          "SHA256 $checksum" >> $env:GITHUB_STEP_SUMMARY
+      - name: Installation, démarrage sans Python ni Git, mise à niveau et désinstallation
+        run: ./packaging_win/test-install.ps1 -Version "${{ steps.version.outputs.value }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Astra-${{ steps.version.outputs.value }}-Windows-x64
+          path: dist/Astra-*-Windows-x64.exe*
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Captures-Windows
+          path: dist/atelier-*.png
+          if-no-files-found: error
+  publication:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Astra-${{ needs.package.outputs.version }}-Windows-x64
+      - name: Publier la version testée sur GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check *.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Astra $GITHUB_REF_NAME" --generate-notes *.exe *.sha256
