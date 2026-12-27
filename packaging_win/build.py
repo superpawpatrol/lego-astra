@@ -20,8 +20,15 @@ def notices(folder):
     folder.mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "LICENSE", folder / "Astra.txt")
     shutil.copyfile(STUDIO / "LICENSE", folder / "Studio-MCP.txt")
-    shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", folder / "Python.txt")
+    import sysconfig
+
+    python_license = Path(sys.base_prefix) / "LICENSE.txt"
+    if not python_license.is_file():
+        python_license = Path(sysconfig.get_path("stdlib")) / "LICENSE.txt"
+    shutil.copyfile(python_license, folder / "Python.txt")
     cave = ROOT / "build" / "caveman"
+    if not (cave / "LICENSE").is_file():
+        raise RuntimeError("Licence Caveman absente")
     for filename in ("LICENSE", "LICENSE-MIT", "NOTICE", "engine/trim2/LICENSE-go"):
         if (cave / filename).is_file():
             shutil.copyfile(
@@ -75,9 +82,9 @@ def build():
         "--name",
         "Astra",
         "--icon",
-        "build/Astra.ico",
+        str(work / "Astra.ico"),
         "--version-file",
-        "build/version.txt",
+        str(infos),
         "--specpath",
         "build",
         "--paths",

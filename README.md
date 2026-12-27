@@ -1,24 +1,54 @@
-# Astra 2.4.0 · Atelier de construction
+# Astra 3.0.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Explorez plusieurs constructions sans compte ni clé ou demandez des idées sur un thème libre au modèle de votre choix.
 
 ![Petite maison générée avec le set exemple](examples/maison.png)
 
-## Mettre à jour Astra
+## Installer Astra 3.0 sur Windows 10 ou 11 x64
 
-Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2.4-notices-professionnelles.zip) dans un nouveau dossier. Fermez Astra avant de copier `config.json`, `correspondances.local.json` et, si vous les avez, `collection.sqlite3` et `journal.local.json`. Le catalogue facultatif `catalogue.local.sqlite3` peut aussi être copié ou téléchargé à nouveau. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
+1. Installez [BrickLink Studio 2.0](https://www.bricklink.com/v3/studio/download.page). Ouvrez-le une fois, laissez les bibliothèques se mettre à jour et fermez-le. Studio reste une application séparée.
+2. Téléchargez l’installateur depuis les [versions publiées](https://github.com/superpawpatrol/lego-astra/releases). Pour essayer la V3.0 avant sa publication, ouvrez la [dernière compilation réussie de la branche V3](https://github.com/superpawpatrol/lego-astra/actions/workflows/distribution.yml?query=branch%3Av3.0-distribution-windows+is%3Asuccess). Connectez-vous à GitHub, choisissez **Astra-3.0.0-Windows-x64** en bas de la page, puis **Extraire tout** sur le ZIP. Les archives de code source sont réservées au lancement manuel décrit plus bas.
+3. Double-cliquez sur **Astra-3.0.0-Windows-x64.exe**, puis suivez l’assistant. Windows peut signaler un éditeur inconnu car cette édition ne porte pas de signature Authenticode. Vérifiez la provenance du fichier en cas de doute. Ne désactivez aucune protection.
+4. Ouvrez **Astra** depuis le menu Démarrer. L’installation concerne votre compte et ne demande ni Python, ni Git, ni droits administrateur. Les composants de calcul sont inclus.
+5. Si vous utilisiez la V2, importez vos données avant de personnaliser la V3. Sinon, choisissez **Maison**, puis **Exemple local**. Demandez « Construis une petite maison », cliquez sur **Envoyer**, puis **Ouvrir dans Studio**. Vérifiez les 19 pièces, les sept étapes et les deux pièces restantes. Ce test n’utilise aucune clé.
 
-## Première installation sur Windows 10 ou 11 en 64 bits
+Si Studio manque, Astra peut quand même démarrer. Dans **Assistance et mises à jour**, vérifiez le dossier détecté. Au besoin, cliquez sur **Choisir le dossier de Studio**, sélectionnez celui qui contient `Studio.exe` et relancez Astra. La variable Windows `STUDIO_DIR` reste prioritaire sur ce choix. En son absence, Astra vérifie votre choix mémorisé, les répertoires habituels puis le registre Windows.
+
+### Reprendre une installation V2
+
+Fermez l’ancienne application et conservez son dossier. Dans la nouvelle, cliquez sur **Assistance et mises à jour → Importer la V2**, puis choisissez votre ancien dossier contenant **Lancer.cmd**. Confirmez uniquement pour votre propre installation. Le programme vérifie les fichiers avant de copier les profils IA, la collection, les correspondances, le journal d’activité et les reprises automatiques. Si la destination contient déjà vos propres réglages ou une collection utilisée, l’import s’arrête pour éviter un écrasement. Les reprises de même nom déjà présentes sont ignorées.
+
+L’import conserve les originaux, y compris les éventuelles clés en clair de l’ancienne configuration. Protégez ce dossier. Ouvrez les projets enregistrés manuellement avec **Mes projets**. Les maquettes et notices déjà exportées restent dans l’ancien dossier `sorties`. Le catalogue facultatif peut être téléchargé à nouveau. Vérifiez le profil actif et utilisez **Tester la connexion IA** avant la prochaine génération en ligne.
+
+### Retrouver ses fichiers et sauvegarder
+
+**Assistance et mises à jour → Ouvrir le dossier** affiche les données personnelles. Vous pouvez aussi coller `%LOCALAPPDATA%\Astra` dans la barre d’adresse de l’Explorateur. Ce dossier contient notamment `config.json`, la collection et `sorties`. Le programme est installé séparément dans `%LOCALAPPDATA%\Programs\Astra`. Les fichiers d’exemple sont dans son sous-dossier `_internal\examples`.
+
+- **Sauvegarder** crée un dossier daté sous `sauvegardes` pour les réglages, les correspondances, le journal d’activité et la collection existants. Une sauvegarde est aussi réalisée avant un changement de version sur des données existantes. Une migration du schéma de collection conserve en plus une copie SQLite avant transformation.
+- Copiez séparément vos projets `.astra`, vos reprises et les sorties qui vous intéressent sur un autre support. Une sauvegarde locale des réglages ne couvre ni ces fichiers ni le coffre Windows.
+- Pour restaurer sur ce PC, fermez Astra, conservez une copie du dossier de données actuel, puis recopiez dans un dossier de données vide les fichiers du dossier daté choisi. Replacez aussi votre dossier `sorties` et vos projets. Utilisez la même version d’Astra ou une plus récente. Les références aux clés nécessitent le même compte Windows et l’accès à son coffre.
+
+### Mettre à jour, diagnostiquer ou désinstaller
+
+Avec **Assistance et mises à jour → Rechercher une mise à jour**, Astra interroge GitHub à votre demande. Seules les versions stables publiées sont proposées. Une branche de test n’apparaît pas dans cette liste. **Télécharger** sauvegarde vos réglages puis vérifie la taille et l’empreinte SHA-256 annoncées par GitHub. Une fois la vérification réussie, fermez Astra et lancez le fichier indiqué dans le dossier ouvert. L’installateur ne se lance jamais automatiquement. En cas d’interruption, relancez la recherche.
+
+**Exporter le diagnostic JSON** produit un rapport local que vous pouvez relire avant de le partager. Il indique les versions techniques, la présence de Studio et de sa bibliothèque, le numéro de schéma SQLite et jusqu’à 200 événements horodatés en UTC à la minute. Les événements contiennent une catégorie et un état. Les textes des erreurs, chemins, profils, projets, conversations et clés en sont exclus. Aucun rapport n’est envoyé automatiquement. Le journal d’activité IA et les fichiers de sauvegarde sont distincts et peuvent contenir des informations personnelles.
+
+Pour désinstaller, ouvrez **Paramètres Windows → Applications → Astra → Désinstaller**. Les données, sorties et entrées du coffre sont conservées pour une réinstallation.
+
+### Lancement facultatif depuis les sources
+
+Ce parcours reste utile pour le développement. Il utilise le dossier du projet pour les données et les réglages. Pour passer à l’application installée, utilisez la reprise décrite ci-dessus. La nouvelle version du schéma SQLite exige Astra 3.0 ou ultérieur. Travaillez dans une copie séparée de votre dossier V2.
 
 1. Installez [BrickLink Studio 2.0](https://www.bricklink.com/v3/studio/download.page). Ouvrez-le une première fois, laissez les bibliothèques se mettre à jour et fermez-le.
 2. Installez [Python 3.12 pour Windows x64](https://www.python.org/downloads/release/python-31210/) avec le lanceur **py** puis [Git pour Windows](https://git-scm.com/download/win) en conservant les options proposées.
-3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2.4-notices-professionnelles.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
+3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v3.0-distribution-windows.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
 4. Double-cliquez sur **Installer.cmd** avec Internet disponible. Attendez la mention « Installation terminee ». Cette opération télécharge les dépendances dans le dossier du projet. Elle ne modifie pas Studio.
 5. Pour chaque utilisation, double-cliquez sur **Lancer.cmd**. Laissez la console ouverte pendant la session.
 
 ## Nouveautés de la V2.4 · Notices professionnelles
 
-Astra crée deux notices après les contrôles du montage. Elles utilisent le même plan, les mêmes couleurs et le même ordre de pose. La génération s’effectue sur votre ordinateur, sans appel supplémentaire à l’IA. Après mise à jour, relancez **Installer.cmd** pour installer le générateur PDF.
+Astra crée deux notices après les contrôles du montage. Elles utilisent le même plan, les mêmes couleurs et le même ordre de pose. La génération s’effectue sur votre ordinateur, sans appel supplémentaire à l’IA. Le générateur PDF est inclus dans la distribution Windows.
 
 ### Premier essai avec la maison
 
@@ -75,12 +105,12 @@ Astra écarte les modèles hors stock, les doublons et les propositions présent
 
 ## Créer depuis une photo ou un dessin
 
-Dans **Architecte V2.4 → Photo ou dessin**, ouvrez une photographie, une illustration, un croquis ou l’image d’une construction LEGO. Vous pouvez créer un volume avec un modèle capable de lire des images, ou composer une mosaïque à plat sans clé. Le stock, les contrôles de montage et les exports Studio restent communs aux deux parcours.
+Dans **Architecte V3.0 → Photo ou dessin**, ouvrez une photographie, une illustration, un croquis ou l’image d’une construction LEGO. Vous pouvez créer un volume avec un modèle capable de lire des images, ou composer une mosaïque à plat sans clé. Le stock, les contrôles de montage et les exports Studio restent communs aux deux parcours.
 
 ### Premier essai sans clé
 
 1. Dans **Mon set**, cliquez sur **Importer CSV / XML** et choisissez [mosaique.csv](examples/mosaique.csv) dans le dossier `examples`. Il contient une plaque de 16 × 16 tenons et 390 petites plaques de sept couleurs.
-2. Sélectionnez **Exemple local** dans la conversation, puis **Architecte V2.4 → Photo ou dessin**.
+2. Sélectionnez **Exemple local** dans la conversation, puis **Architecte V3.0 → Photo ou dessin**.
 3. Cliquez sur **Exemple maison**, puis **Mosaïque locale**. Conservez les réglages initiaux. Vous devriez voir l’image de la maison à gauche et une mosaïque de 16 × 11 cases à droite, sur sa plaque de support. Elle utilise 177 pièces en 12 étapes. Il en reste 214.
 4. Cliquez sur **Vue 3D** ou glissez la maquette pour la tourner. **Dessus** retrouve la vue de comparaison. Pour essayer votre propre photo, cliquez sur **Importer une image…** et relancez **Mosaïque locale**.
 5. Cliquez sur **Revoir dans l’architecte**, contrôlez les étapes, puis **Valider et construire** pour produire les fichiers. Utilisez ensuite **Notice**, **Ouvrir dans Studio** ou **Mes projets → Enregistrer sous…**.
@@ -90,7 +120,7 @@ La mosaïque adapte la résolution aux proportions de la photo, à la plaque et 
 ### Générer et améliorer une maquette en volume avec l’IA
 
 1. Configurez un profil dans **Configuration IA** avec un modèle qui accepte les images. Pour la comparaison et la révision, il doit accepter deux images dans un même message. Le test de connexion habituel vérifie le texte uniquement. Aucun nouveau champ dans `config.json` n’est nécessaire.
-2. Chargez votre inventaire. Sélectionnez **Assistant IA → Architecte V2.4 → Photo ou dessin**. Vérifiez le fournisseur, le modèle et la destination affichés avant de lancer une action IA.
+2. Chargez votre inventaire. Sélectionnez **Assistant IA → Architecte V3.0 → Photo ou dessin**. Vérifiez le fournisseur, le modèle et la destination affichés avant de lancer une action IA.
 3. Importez une image cadrée sur un objet principal. Précisez vos priorités, par exemple « Garde les proportions de la façade, la porte bleue et le toit rouge. Simplifie les fenêtres si nécessaire. »
 4. **Analyser · IA** remplit les observations avec le sujet, les volumes, les proportions, les couleurs, les détails et les compromis possibles avec le stock. Corrigez le texte si besoin. Cette étape est facultative.
 5. **Proposer · IA** génère un nouveau plan à partir de la référence et des observations. Astra vérifie les quantités, les dimensions et la géométrie de chaque étape avant d’afficher la maquette. La photo ne montre pas nécessairement les faces cachées. Le modèle en estime la forme.
@@ -119,19 +149,19 @@ La fidélité et les couleurs guident le modèle. Les limites de taille, de piè
 
 ## Nouveautés de la V2.1 · Qualité et optimisation
 
-Ces outils fonctionnent dans **Architecte V2.4**. Le calcul du bilan, les substitutions et les corrections proposées se font sur votre ordinateur, sans appel IA supplémentaire. Les projets V1.5 et V2.0 restent lisibles. Vous pouvez reprendre un programme V2.0 en ouvrant le projet puis en choisissant **Architecte V2.4 → Reprendre le plan**.
+Ces outils fonctionnent dans **Architecte V3.0**. Le calcul du bilan, les substitutions et les corrections proposées se font sur votre ordinateur, sans appel IA supplémentaire. Les projets V1.5 et V2.0 restent lisibles. Vous pouvez reprendre un programme V2.0 en ouvrant le projet puis en choisissant **Architecte V3.0 → Reprendre le plan**.
 
 ### Repérer et renforcer un porte-à-faux en deux minutes
 
 1. Cliquez sur **Maison** pour charger le stock de 21 pièces. Gardez **Exemple local** et tapez « Construis une console ».
-2. Ouvrez **Architecte V2.4 → Préparer l’exemple → Qualité et optimisation**. L’étape 3 signale une brique en surplomb. Cliquez sur **Voir dans la 3D** pour la repérer.
+2. Ouvrez **Architecte V3.0 → Préparer l’exemple → Qualité et optimisation**. L’étape 3 signale une brique en surplomb. Cliquez sur **Voir dans la 3D** pour la repérer.
 3. Rouvrez **Qualité et optimisation** et cliquez sur **Renforcer**. Astra propose une brique jaune 2×2 sous l’extrémité libre. La console passe de trois à quatre pièces, sur trois étapes. Il reste 17 pièces.
 4. Cliquez sur **Plan précédent** pour comparer les deux versions. Un second clic permet de revenir à la variante. Ouvrez **Qualité et optimisation → Modifications** pour lire le détail.
 5. Quand la proposition vous convient, cliquez sur **Valider et construire**. Après les contrôles Studio, vous trouverez le bilan dans `qualite.json` à côté de la notice et des maquettes.
 
 ### Utiliser un set incomplet
 
-Importez [pont-equivalents.csv](examples/pont-equivalents.csv) avec **Importer CSV / XML**. Sélectionnez **Exemple local** après l’import, saisissez « Construis une passerelle » et ouvrez **Architecte V2.4**. Le menu **Pièces manquantes** détermine les adaptations autorisées au prochain calcul.
+Importez [pont-equivalents.csv](examples/pont-equivalents.csv) avec **Importer CSV / XML**. Sélectionnez **Exemple local** après l’import, saisissez « Construis une passerelle » et ouvrez **Architecte V3.0**. Le menu **Pièces manquantes** détermine les adaptations autorisées au prochain calcul.
 
 | Option | Comportement |
 | --- | --- |
@@ -164,14 +194,14 @@ La stabilité est estimée à partir du volume des boîtes des corps hors tenons
 
 Les variantes sont recalculées sur l’inventaire réel et examinées à chaque étape avant d’être proposées. Si aucune variante admissible n’est trouvée, la proposition précédente reste disponible. L’utilisateur garde la décision de construire. Les limites de 1 200 pièces et 200 étapes restent applicables.
 
-## Architecte V2.4
+## Architecte V3.0
 
-**Architecte V2.4** prépare un plan que vous pouvez examiner, modifier et approuver avant le montage. **Envoyer** conserve le fonctionnement de la V1.5, notamment pour modifier une sélection depuis l’atelier 3D.
+**Architecte V3.0** prépare un plan que vous pouvez examiner, modifier et approuver avant le montage. **Envoyer** conserve le fonctionnement de la V1.5, notamment pour modifier une sélection depuis l’atelier 3D.
 
 ### Essayer une passerelle sans clé
 
 1. Cliquez sur **Maison** pour charger ses 21 pièces. Gardez le mode **Exemple local** et remplacez le texte par « Construis une passerelle ».
-2. Cliquez sur **Architecte V2.4**, puis **Préparer l’exemple**. Vérifiez le résultat attendu dans la barre du haut. La passerelle utilise 10 pièces en 7 étapes et en laisse 11 disponibles.
+2. Cliquez sur **Architecte V3.0**, puis **Préparer l’exemple**. Vérifiez le résultat attendu dans la barre du haut. La passerelle utilise 10 pièces en 7 étapes et en laisse 11 disponibles.
 3. Cliquez sur une rampe dans la vue 3D. Son sous-ensemble et ses références s’affichent à gauche. Faites glisser la vue pour tourner et utilisez la molette pour zoomer. Décochez **Surbrillance** pour voir les couleurs réelles et **Vue complète** pour masquer les étapes suivantes.
 4. Cliquez sur **Paramètres** pour explorer les dimensions ou la position des pièces. **Recalculer** met à jour la proposition localement. Un dépassement de stock est refusé. Pour conserver le modèle de démonstration, cliquez sur **Annuler**.
 5. Cochez **Pause après chaque sous-ensemble**, puis **Valider et construire**. Après les fondations, décochez la pause et cliquez sur **Valider et poursuivre**. À la fin des six sous-ensembles, ouvrez la **Notice** ou cliquez sur **Ouvrir dans Studio**.
@@ -180,7 +210,7 @@ Vous pouvez aussi demander « maison » avec le même stock ou cliquer sur **Pha
 
 ### Concevoir avec l’IA
 
-Choisissez **Assistant IA**, décrivez votre objet, ouvrez **Architecte V2.4** et cliquez sur **Proposer avec l’IA**. Le fournisseur actif reçoit votre demande, le stock utilisable avec les dimensions des pièces et, le cas échéant, le programme de conception en cours. L’architecte peut proposer une variante ou expliquer ce qui manque. La qualité dépend du modèle et de sa capacité à respecter le format demandé. Une proposition incorrecte peut déclencher de nouveaux essais dans la limite configurée.
+Choisissez **Assistant IA**, décrivez votre objet, ouvrez **Architecte V3.0** et cliquez sur **Proposer avec l’IA**. Le fournisseur actif reçoit votre demande, le stock utilisable avec les dimensions des pièces et, le cas échéant, le programme de conception en cours. L’architecte peut proposer une variante ou expliquer ce qui manque. La qualité dépend du modèle et de sa capacité à respecter le format demandé. Une proposition incorrecte peut déclencher de nouveaux essais dans la limite configurée.
 
 Le modèle propose des sous-ensembles et des opérations. Le moteur Python calcule les placements, réserve chaque référence dans la bonne couleur et affiche les dimensions, le détail des étapes et le solde prévu. Les boutons de validation lancent les contrôles locaux sans appel IA. L’aperçu seul ne garantit pas la faisabilité.
 
@@ -196,7 +226,7 @@ Les opérations suivantes peuvent dépendre du module corrigé. Examinez le rés
 
 ### Retrouver les paramètres
 
-Après une construction V2, le dossier de sortie contient aussi `architecture.json`. Enregistrez le projet avec **Mes projets → Enregistrer sous…**. Pour le modifier plus tard, ouvrez le fichier `.astra`, puis **Architecte V2.4 → Reprendre le plan**. Ce recalcul est local. Une modification ultérieure par **Envoyer** ou l’atelier 3D conserve la maquette mais détache le programme devenu obsolète. Enregistrez une version avant ce type de modification.
+Après une construction V2, le dossier de sortie contient aussi `architecture.json`. Enregistrez le projet avec **Mes projets → Enregistrer sous…**. Pour le modifier plus tard, ouvrez le fichier `.astra`, puis **Architecte V3.0 → Reprendre le plan**. Ce recalcul est local. Une modification ultérieure par **Envoyer** ou l’atelier 3D conserve la maquette mais détache le programme devenu obsolète. Enregistrez une version avant ce type de modification.
 
 Astra 2 lit les projets de la V1.5. Ils ne contiennent pas de programme paramétrique. Conservez une copie des originaux si vous souhaitez continuer à utiliser l’ancienne application. Les nouveaux projets utilisent le format 2.
 
@@ -300,7 +330,7 @@ Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoye
 
 ### Combiner plusieurs sets
 
-1. Cliquez sur **Ma collection** dans la barre du haut. La première ouverture crée la base locale `collection.sqlite3` à côté de **Lancer.cmd**.
+1. Cliquez sur **Ma collection** dans la barre du haut. La première ouverture crée la base locale `collection.sqlite3` dans le dossier des données.
 2. Choisissez **+ Stock de l’atelier** pour conserver le set entier affiché, **+ CSV / XML** pour ajouter un fichier, ou **+ N° de set** pour consulter le catalogue. Le stock provenant déjà d’une combinaison ne peut pas être recopié directement dans la collection.
 3. Sélectionnez une ligne pour modifier le nom et le nombre d’**Exemplaires**. Cochez les sets à utiliser. Les références et couleurs identiques s’additionnent. Pour un inventaire identique, augmentez le nombre d’exemplaires au lieu de le réimporter. **Retirer** supprime le set de la liste à la prochaine sauvegarde.
 4. Utilisez la recherche, la couleur, la catégorie, les dimensions ou la quantité minimale. Ces filtres changent uniquement l’affichage. Les vignettes visibles sont calculées sur le PC avec les données Studio. Les descriptions et les noms de couleurs suivent la langue du catalogue. Les familles et dimensions sont déduites des descriptions quand elles sont disponibles. Sans Studio, la gestion des sets CSV et la recherche par référence restent accessibles.
@@ -329,7 +359,7 @@ Les recherches sont locales après le premier téléchargement. **Actualiser le 
 
 ### Clés et mises à jour
 
-Sous Windows, le premier enregistrement graphique transfère les clés saisies ou présentes en clair dans les profils vers le Gestionnaire d’informations d’identification Windows. Le fichier `config.json` conserve les références au coffre. Sur un autre PC ou sous un autre compte, saisissez de nouveau les clés. Les clés des copies précédentes du fichier restent en clair. Si Windows signale une session sans coffre (erreur 1312), Astra enregistre dans le profil une clé chiffrée avec la protection Windows DPAPI liée au compte. En cas d’échec de la protection, Astra conserve la configuration précédente.
+Dans la version installée, Astra protège les clés en clair au démarrage et à la reprise de la V2. Sous Windows, le premier enregistrement graphique transfère les clés saisies ou présentes en clair dans les profils vers le Gestionnaire d’informations d’identification Windows. Le fichier `config.json` conserve les références au coffre. Sur un autre PC ou sous un autre compte, saisissez de nouveau les clés. Les clés des copies précédentes du fichier restent en clair. Si Windows signale une session sans coffre (erreur 1312), Astra enregistre dans le profil une clé chiffrée avec la protection Windows DPAPI liée au compte. En cas d’échec de la protection, Astra conserve la configuration précédente.
 
 **Dissocier la clé** retire le lien avec le profil à l’enregistrement. Les anciennes entrées du coffre restent disponibles pour les autres copies de la configuration. Pour les supprimer, ouvrez le Gestionnaire d’informations d’identification, puis **Informations d’identification Windows** et cherchez les entrées commençant par `Astra/`. Une variable d’environnement configurée reste utilisable quand la clé du profil est vide.
 
@@ -356,7 +386,7 @@ Les autres choix intégrés sont **llama.cpp** (port 8080, `LLAMA_API_KEY`), **O
 
 ### Tester la connexion IA
 
-Le bouton se trouve à côté de **Configuration IA**. Il utilise le profil enregistré. À chaque clic, Astra relit le fichier du dossier lancé. Le test fonctionne même avec un set vide, sans Studio et depuis le mode **Exemple local**. Pour envoyer ensuite une demande de construction au fournisseur, choisissez **Assistant IA**.
+Le bouton se trouve à côté de **Configuration IA**. Il utilise le profil enregistré. À chaque clic, Astra relit le fichier du dossier des données. Le test fonctionne même avec un set vide, sans Studio et depuis le mode **Exemple local**. Pour envoyer ensuite une demande de construction au fournisseur, choisissez **Assistant IA**.
 
 Astra accepte les noms `model` et `api_key` ainsi que leurs équivalents `modele` et `cle_api` depuis la version 1.1.2. Utilisez une seule orthographe par champ. Une configuration incorrecte bloque la requête. Aucun basculement automatique vers LM Studio n’est effectué.
 
@@ -412,7 +442,7 @@ Pour essayer sans modifier votre inventaire, ouvrez [le fichier de contrôle](ex
 
 Chaque réussite crée un dossier daté dans `sorties`. Il contient `modele.io`, `modele.ldr`, `notice.html`, `notice.pdf`, deux vues PNG par étape, `set.csv`, `utilisees.csv`, `restantes.csv`, `plan.json` et `controles.json`. Les ajouts en rose servent uniquement au repérage.
 
-Avec **Envoyer**, le modèle IA choisit les pièces, positions et étapes. Avec **Architecte V2.4**, Python développe les opérations proposées avant votre validation. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Les deux fichiers finaux sont contrôlés. Au-delà de 200 pièces ou de 40 étapes, le montage intermédiaire se fait en LDraw, puis Astra le convertit au format Studio. Les vues de la notice sont calculées progressivement. Les transparences y sont approximées et une pièce masquée peut rester invisible dans le détail. Avec **Envoyer**, si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
+Avec **Envoyer**, le modèle IA choisit les pièces, positions et étapes. Avec **Architecte V3.0**, Python développe les opérations proposées avant votre validation. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Les deux fichiers finaux sont contrôlés. Au-delà de 200 pièces ou de 40 étapes, le montage intermédiaire se fait en LDraw, puis Astra le convertit au format Studio. Les vues de la notice sont calculées progressivement. Les transparences y sont approximées et une pièce masquée peut rester invisible dans le détail. Avec **Envoyer**, si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
 
 Cette version accepte jusqu’à **1 200 pièces et 200 étapes**, avec rotations horizontales par quarts de tour. Les attaches simplement supposées, les géométries manquantes et les couleurs inconnues bloquent la validation. Le contrôle géométrique applique les tolérances du serveur amont. Il ne garantit ni la résistance mécanique, ni la stabilité, ni la fidélité artistique à votre demande. Les modifications faites ensuite dans Studio ne sont pas réimportées.
 
@@ -424,10 +454,10 @@ Cette version accepte jusqu’à **1 200 pièces et 200 étapes**, avec rotation
 | Clé ou modèle manquant | Complétez la configuration ou revenez à Exemple local et Maison. |
 | Erreur de fournisseur | Vérifiez le modèle, l’adresse, la clé et le quota. Pour une IA locale, vérifiez que le serveur fonctionne. |
 | Set vide ou insuffisant | Ajoutez des pièces, vérifiez les codes de couleur ou demandez un objet plus petit. |
-| Téléchargement interrompu | Relancez Installer.cmd. Si le serveur est incomplet, renommez le dossier vendor puis réessayez. |
+| Téléchargement interrompu | Relancez la recherche dans Assistance et mises à jour. Pour une installation depuis les sources, relancez Installer.cmd. |
 | Caveman indisponible | La requête utilise le JSON complet. Relancez l’installation pour rétablir la compression. |
 
-## Intégrations et essais
+## Intégrations et essais depuis les sources
 
 Le programme démarre par `python -m astra`. L’installation utilise un environnement Python 3.12 isolé et clone [BrickLink Studio MCP](https://github.com/kacper673/BrickLink-Studio-MCP/tree/3b3668b73c8dde949f3a0585c436a01657db07f2) (MIT, Kacper Raczka) sous `vendor`, sans modification. Elle installe [Caveman MCP](https://github.com/JuliusBrussee/caveman/tree/main/mcp) (Apache 2.0, Julius Brussee), binaire x64 bin-v5.1.0 contrôlé par empreinte. Les appels stdio encodent et redécodent le catalogue. Le format TOON est retenu uniquement si les données sont identiques et le texte plus court. La réduction réelle du nombre de jetons dépend du modèle.
 
@@ -435,7 +465,7 @@ Pour vérifier votre installation Windows, double-cliquez sur **Verifier.cmd**. 
 
 Pour exécuter les tests depuis le dossier de l’application, utilisez `.venv\Scripts\python.exe -m unittest discover -v`. Les essais géométriques exigent la bibliothèque Studio. Les tests unitaires simulent le clic d’ouverture. Le diagnostic Windows effectue ensuite un lancement réel. Aucun test ne consomme de crédit IA.
 
-La maison de la première version a été ouverte et vérifiée visuellement par l’utilisateur dans Studio 2.0 sous Windows. Le phare est un essai distinct. Pour reproduire le test de capacité, utilisez ces deux commandes dans une invite de commandes Windows ouverte dans le dossier installé.
+La maison de la première version a été ouverte et vérifiée visuellement par l’utilisateur dans Studio 2.0 sous Windows. Le phare est un essai distinct. Pour reproduire le test de capacité, utilisez ces deux commandes dans une invite de commandes Windows ouverte dans le dossier des sources.
 
 ```bat
 set ASTRA_TEST_LARGE=1

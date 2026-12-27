@@ -54,6 +54,11 @@ def protected_config(source, target):
     from .providers import Config
 
     active, profiles = read_profiles(source)
+    if source != target and json.loads(
+        source.read_text(encoding="utf-8-sig")
+    ) == json.loads(DEFAULT_CONFIG.read_text(encoding="utf-8")):
+        copyfile(source, target)
+        return
     for data in profiles.values():
         cfg = Config.parse_profile(data, resolve=False)
         data["provider"] = cfg.provider

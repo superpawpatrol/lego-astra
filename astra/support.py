@@ -33,7 +33,7 @@ class Support(QDialog):
             )
         )
         self.body = QFrame()
-        main.addWidget(self.body)
+        main.addWidget(self.body, 1)
         layout = QVBoxLayout(self.body)
         layout.setContentsMargins(0, 0, 0, 0)
 

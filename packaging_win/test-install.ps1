@@ -24,9 +24,12 @@ $flags = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $program +
 Invoke-AstraTest $setup $flags
 Invoke-AstraTest "$program\Astra.exe" @('--test-light')
 Set-Content "$data\correspondances.local.json" '{"TEST":"TEMOIN"}'
+Set-Content "$data\version.local.json" '{"version":"2.4.0"}' -Encoding ascii
 $before = (Get-FileHash "$data\config.json").Hash
 Invoke-AstraTest $setup $flags
 Invoke-AstraTest "$program\Astra.exe" @('--test-dark')
+if (!(Test-Path "$data\sauvegardes\astra-*\correspondances.local.json")) { throw 'Upgrade snapshot missing' }
+if ((Get-Content "$data\version.local.json" -Raw | ConvertFrom-Json).version -ne $Version) { throw 'Upgrade marker missing' }
 Invoke-AstraTest "$program\unins000.exe" @('/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES')
 if (Test-Path "$program\Astra.exe") { throw 'Uninstall failed' }
 if ((Get-FileHash "$data\config.json").Hash -ne $before) { throw 'Configuration changed' }
