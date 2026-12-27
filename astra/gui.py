@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 from . import __version__
 from .assistant import design
 from .collection_ui import CollectionDialog
-from .export import is_large, legend
+from .export import legend
 from .import_dialog import ImportDialog
 from .plan import house
 from .profiles import PROVIDERS, read_profiles
@@ -212,7 +212,7 @@ class Window(QMainWindow):
         self.prompt.setFixedHeight(92)
         chat.addWidget(self.prompt)
         self.send = button("Envoyer", self.submit)
-        self.architect = button("Architecte V2.3", self.open_designer, True)
+        self.architect = button("Architecte V2.4", self.open_designer, True)
         self.architect.setToolTip(
             "Proposer un plan paramétrique et valider avant le montage. Les modifications ciblées utilisent Envoyer."
         )
@@ -257,12 +257,19 @@ class Window(QMainWindow):
         self.open_notice = button(
             "Notice", lambda: self.open_file(self.current.folder / "notice.html")
         )
+        self.pdf = button(
+            "PDF", lambda: self.open_file(self.current.folder / "notice.pdf")
+        )
+        self.pdf.setToolTip("Ouvrir la notice A4 prête à imprimer")
+        self.open_notice.setToolTip(
+            "Notice interactive avec reprise de lecture et mode enfant"
+        )
         self.folder = button("Dossier", lambda: self.open_file(self.current.folder))
         self.launch = button("Ouvrir dans Studio", self.open_studio, True)
         self.launch.setMinimumWidth(
             self.launch.fontMetrics().horizontalAdvance("Ouvrir dans Studio") + 50
         )
-        view.addLayout(row(self.open_notice, self.folder, self.launch))
+        view.addLayout(row(self.open_notice, self.pdf, self.folder, self.launch))
 
         inv = panel(28)
         self.total = label("", "tag")
@@ -432,6 +439,7 @@ class Window(QMainWindow):
         )
         for w in [
             self.open_notice,
+            self.pdf,
             self.launch,
             self.folder,
             self.prev,
@@ -700,7 +708,7 @@ class Window(QMainWindow):
             self.prompt.clear()
             self.sessions.groups = proposal.groups
             self.sessions.program = proposal.program
-            self.show_result(result, "Architecte V2.3")
+            self.show_result(result, "Architecte V2.4")
         dialog.deleteLater()
 
     def open_workshop(self):
@@ -863,7 +871,7 @@ class Window(QMainWindow):
         self.current = result
         self.refresh()
         self.show_step(len(result.plan.steps) - 1)
-        for w in [self.open_notice, self.launch, self.folder, self.highlight]:
+        for w in [self.open_notice, self.pdf, self.launch, self.folder, self.highlight]:
             w.setEnabled(True)
         self.status.setText(
             "Contrôles réussis   ·   Stock, collisions, connexions et couleurs   ·   "
@@ -893,9 +901,7 @@ class Window(QMainWindow):
         self.badge.hide()
         self.jump.show()
         self.highlight.setToolTip(
-            "Vue du dessus, ajouts visibles en rose"
-            if is_large(self.current.plan)
-            else "Ajouts visibles en rose"
+            "Gros plan automatique avec flèches et ajouts visibles en rose"
         )
         step = steps[index]
         self.prev.setEnabled(index > 0)

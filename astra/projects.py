@@ -157,7 +157,9 @@ def reassign(groups, old, new):
     ]
 
 
-def assets(plan):
+def assets(plan, *, pdf=True):
+    if pdf:
+        yield "notice.pdf"
     yield from ("modele.io", "modele.ldr", "notice.html", "controles.json", "plan.json")
     for step in range(1, len(plan.steps) + 1):
         for kind in ("etape", "ajouts"):
@@ -180,7 +182,7 @@ def save_project(
             z.comment = project.name.encode("utf-8")
             z.writestr("projet.json", document)
             z.writestr("projet.sha256", sha256(document).hexdigest())
-            z.writestr("format", "reprise" if compact else "portable")
+            z.writestr("format", "reprise" if compact else "portable24")
             for name, data in [
                 ("set", stock),
                 ("utilisees", used),
@@ -257,11 +259,12 @@ def read_project(path: Path) -> Project:
                 "restantes.csv",
             }
             mode = z.read("format")
-            if mode not in (b"portable", b"reprise"):
+            if mode not in (b"portable", b"portable24", b"reprise"):
                 raise ValueError("Format de sauvegarde inconnu.")
-            if mode == b"portable" and project.current.plan:
+            if mode != b"reprise" and project.current.plan:
                 expected.update(
-                    "export/" + name for name in assets(project.current.plan)
+                    "export/" + name
+                    for name in assets(project.current.plan, pdf=mode == b"portable24")
                 )
             if names != expected or z.testzip():
                 raise ValueError("Contenu du projet incomplet ou inattendu.")

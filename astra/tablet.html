@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Astra · Notice de montage</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#eff4f7;color:#102f43;font:17px/1.45 "Segoe UI",sans-serif;overflow-wrap:anywhere}
+header{background:#102f43;color:white}
+nav,main,.controls{max-width:1120px;margin:auto;padding:14px 22px}
+nav,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav strong{font-size:21px;letter-spacing:2px;margin-right:auto}
+a{color:#00695d;font-weight:650;text-underline-offset:3px}
+nav a{color:white}
+button,input,.primary,.controls a{border:1px solid #bfced5;background:white;color:#102f43;border-radius:10px;font:inherit;font-weight:650;padding:9px 16px;min-height:46px;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.55;cursor:default}
+.primary,button[aria-pressed=true]{background:#006c60;color:white;border-color:#006c60;display:inline-block}
+:focus-visible{outline:4px solid #ffad32;outline-offset:2px}
+#resume{display:inline-block;margin:12px}
+#cover,section,details{padding:clamp(16px,3vw,34px);background:white;border-radius:18px;margin:12px 0}
+details{border:1px solid #d6e0e5;padding:16px 22px}
+summary{font-weight:700;cursor:pointer}
+.panes{display:grid;grid-template-columns:1.28fr 1fr;gap:25px;align-items:start}
+#cover .panes{align-items:center;margin-bottom:24px;grid-template-columns:1fr 1.18fr}
+h1,h2,h3{line-height:1.2;margin:.55em 0}
+h1{font-size:clamp(35px,5vw,57px)}
+h2{font-size:1.55em}
+h3{font-size:1.05em}
+p{margin:.65em 0 1em;color:#3e5868}
+.eyebrow{font-weight:750;color:#006c60;text-transform:uppercase;letter-spacing:.09em;font-size:.88em}
+.meta{margin:.3em 0;color:#006c60;font-weight:600}
+.warning{color:#923e1b}
+.view{display:block;width:100%;border-radius:14px;max-height:47vh;object-fit:contain;background:#f3f3f3}
+.pieces,.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px;padding:0}
+li,article{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:#eff4f7}
+li img{width:37%;max-width:104px}
+li small{display:block;color:#385463;margin-top:3px}
+article{flex-direction:column;justify-content:center;text-align:center}
+article img{width:100%;max-width:270px}
+article a{display:inline-block;min-width:40px;padding:9px}
+footer{position:sticky;bottom:0;background:white;box-shadow:0 -4px 18px #1233;z-index:1}
+progress{display:block;accent-color:#006c60;width:100%;height:8px}
+.controls{justify-content:space-between}
+input{width:6em;text-align:center}
+.kids{font-size:21px}
+.check{display:none}
+.kids .check{display:block;width:26px;height:26px;accent-color:#006c60;min-height:26px;flex-shrink:0;margin:0}
+.kids section li{cursor:pointer}
+.kids li:has(:checked){background:#d9f4e7;outline:2px solid #006c60}
+.kids h3[data-list]::after{content:" · Coche chaque lot préparé";display:block;font-size:.81em;color:#006c60;margin-top:8px}
+.kids section h2{line-height:1.4}
+.kids .pieces{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.kids .controls button{min-height:60px}
+.kids .panes{grid-template-columns:1fr 1fr}
+.kids .view{max-height:60vh}
+@media(min-width:721px) and (max-height:960px){
+nav,main,.controls{padding:8px 18px}
+section{margin:5px 0;padding:16px 22px}
+section .view{max-height:35vh}
+section .panes p{margin:5px 0}
+.pieces{margin:8px 0}
+li{padding:6px}
+}
+@media(max-width:720px){
+nav,main,.controls{padding:10px;gap:6px}
+nav strong{width:100%}
+nav{justify-content:space-between;font-size:16px}
+.kids nav{font-size:16px}
+.panes,#cover .panes,.kids .panes{grid-template-columns:1fr;gap:7px}
+button,input,.controls a{padding:8px;font-size:16px}
+input{width:4em}
+.controls label{font-size:14px}
+h2{font-size:1.2em}
+}
+@media print{footer,header{display:none}body{background:white}section{break-after:page}}
+</style></head>
+<body><header><nav><strong>ASTRA</strong><a href="#cover">Inventaire</a><a href="notice.pdf">PDF A4</a>
+<button id="child" aria-pressed="false" hidden>Mode enfant</button></nav></header>
+<main>@CONTENT@</main>
+<footer hidden><progress value="0" max="@TOTAL@" aria-label="Progression"></progress>
+<div class="controls"><button id="prev">Précédent</button><label>Étape
+<input id="step" inputmode="numeric" type="number" min="1" max="@TOTAL@"> / @TOTAL@</label>
+<button class="primary" id="next">Suivant</button></div></footer>
+<script>
+"use strict";
+const key="astra.notice.@KEY@", total=@TOTAL@;
+const one=s=>document.querySelector(s), cards=[...document.querySelectorAll("section")];
+const prev=one("#prev"),next=one("#next"),field=one("#step"),child=one("#child"),resume=one("#resume");
+let current=0, last=0;
+function read(s){try{return localStorage.getItem(key+s)}catch{return null}}
+function save(s,v){try{localStorage.setItem(key+s,v)}catch{/* Le lien de l’étape reste utilisable. */}}
+function valid(i){return Number.isInteger(i)&&i>=1&&i<=total}
+function kids(enabled){
+ document.body.classList.toggle("kids",enabled);
+ child.setAttribute("aria-pressed",String(enabled));
+}
+function checklist(card){
+ if(card.dataset.ready)return;
+ card.dataset.ready="1";
+ card.querySelector(".pieces").previousElementSibling.dataset.list="";
+ card.querySelectorAll("li").forEach((item,index)=>{
+  const box=document.createElement("input");
+  const suffix="."+card.id+"."+index;
+  box.className="check";box.type="checkbox";
+  box.setAttribute("aria-label","Pièces préparées "+item.textContent);
+  box.checked=read(suffix)==="1";
+  box.onchange=()=>save(suffix,box.checked?"1":"0");
+  item.prepend(box);
+  item.onclick=e=>{if(e.target!==box&&document.body.classList.contains("kids"))box.click()};
+ });
+}
+function go(i){location.hash=valid(i)?"etape-"+i:"cover"}
+function display(){
+ const requested=Number((/^#etape-(\d+)$/.exec(location.hash)||[])[1]);
+ current=valid(requested)?requested:0;
+ one("#cover").hidden=current!==0;
+ one("footer").hidden=!current;
+ cards.forEach((card,i)=>card.hidden=i+1!==current);
+ if(current){
+  checklist(cards[current-1]);
+  last=current;save(".step",current);field.value=current;
+  one("progress").value=current;
+  prev.textContent=current===1?"Début":"Précédent";
+  next.textContent=current===total?"Terminer":"Suivant";
+  document.title="Étape "+current+" sur "+total+" · Astra";
+ }else{
+  document.title="Astra · Notice de montage";
+  resume.hidden=!valid(last);
+  if(valid(last)){resume.href="#etape-"+last;resume.textContent="Reprendre à l’étape "+last}
+ }
+ window.scrollTo(0,0);
+}
+last=Number(read(".step"));
+child.hidden=false;
+kids(read(".kids")==="true");
+child.onclick=()=>{const enabled=!document.body.classList.contains("kids");kids(enabled);save(".kids",enabled)};
+prev.onclick=()=>go(current-1);
+next.onclick=()=>go(current+1);
+field.onchange=()=>{if(valid(field.valueAsNumber))go(field.valueAsNumber);else field.value=current};
+field.onkeydown=e=>{if(e.key==="Enter")field.blur()};
+document.addEventListener("keydown",event=>{
+ if(!current||event.target===field||event.altKey||event.ctrlKey||event.metaKey)return;
+ if(event.key==="ArrowLeft")go(current-1);
+ if(event.key==="ArrowRight")go(current+1);
+});
+window.addEventListener("hashchange",display);
+display();
+</script></body></html>

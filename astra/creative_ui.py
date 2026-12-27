@@ -35,7 +35,7 @@ class Ideas(QDialog):
         )
         self.choice = self.results = self.job = self.canvas = self.folder = None
         self.ai = False
-        self.setWindowTitle("Astra 2.3 · Assistant créatif")
+        self.setWindowTitle("Astra 2.4 · Assistant créatif")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1140, 700)
         layout = QVBoxLayout(self)

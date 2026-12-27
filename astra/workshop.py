@@ -29,8 +29,9 @@ from .scene import Scene, revise
 class Publication(QThread):
     progress = Signal(str)
 
-    def __init__(self, plan, stock, output):
+    def __init__(self, plan, stock, output, groups=()):
         super().__init__()
+        self.groups = groups
         self.args = (plan, stock.copy(), output)
         self.error = self.result = None
 
@@ -43,7 +44,7 @@ class Publication(QThread):
 
     def run(self):
         try:
-            self.result = build(*self.args, progress=self.report)
+            self.result = build(*self.args, progress=self.report, groups=self.groups)
         except Exception as exc:  # noqa: BLE001 — remonter l’erreur à l’utilisateur
             self.error = str(exc)[:800] or type(exc).__name__
 
@@ -443,7 +444,10 @@ class Workshop(QDialog):
         self.save.setEnabled(False)
         self.close_btn.setText("Interrompre")
         self.job = Publication(
-            self.canvas.scene.plan, self.parent().stock, self.parent().output
+            self.canvas.scene.plan,
+            self.parent().stock,
+            self.parent().output,
+            self.groups,
         )
         self.job.progress.connect(self.message.setText)
         self.job.finished.connect(self.published)

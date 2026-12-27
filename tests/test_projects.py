@@ -81,6 +81,7 @@ class Files(unittest.TestCase):
             save_project(self.path, self.project, self.root)
         with ZipFile(self.path) as z:
             self.assertIn("export/notice.html", z.namelist())
+            self.assertIn("export/notice.pdf", z.namelist())
             self.assertIn("export/controles.json", z.namelist())
             self.assertIn("export/etape-07.png", z.namelist())
             self.assertNotIn("config.json", z.namelist())
@@ -294,7 +295,7 @@ class Desktop(unittest.TestCase):
             patch.object(w, "warn") as warn,
             patch(
                 "astra.project_ui.build",
-                side_effect=lambda plan, *args: Result(plan, self.root),
+                side_effect=lambda plan, *args, **kwargs: Result(plan, self.root),
             ),
             patch(
                 "astra.project_ui.read_model",

@@ -1,4 +1,4 @@
-# Astra 2.3.0 · Atelier de construction
+# Astra 2.4.0 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Explorez plusieurs constructions sans compte ni clé ou demandez des idées sur un thème libre au modèle de votre choix.
 
@@ -6,17 +6,43 @@ Astra crée une maquette BrickLink Studio à partir de votre inventaire. Explore
 
 ## Mettre à jour Astra
 
-Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2.3-assistant-creatif.zip) dans un nouveau dossier. Fermez Astra avant de copier `config.json`, `correspondances.local.json` et, si vous les avez, `collection.sqlite3` et `journal.local.json`. Le catalogue facultatif `catalogue.local.sqlite3` peut aussi être copié ou téléchargé à nouveau. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
+Téléchargez [la nouvelle version](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2.4-notices-professionnelles.zip) dans un nouveau dossier. Fermez Astra avant de copier `config.json`, `correspondances.local.json` et, si vous les avez, `collection.sqlite3` et `journal.local.json`. Le catalogue facultatif `catalogue.local.sqlite3` peut aussi être copié ou téléchargé à nouveau. Lancez **Installer.cmd**, puis **Lancer.cmd**. Vos maquettes restent dans le dossier `sorties` de la version précédente. Vous pouvez les conserver à cet emplacement.
 
 ## Première installation sur Windows 10 ou 11 en 64 bits
 
 1. Installez [BrickLink Studio 2.0](https://www.bricklink.com/v3/studio/download.page). Ouvrez-le une première fois, laissez les bibliothèques se mettre à jour et fermez-le.
 2. Installez [Python 3.12 pour Windows x64](https://www.python.org/downloads/release/python-31210/) avec le lanceur **py** puis [Git pour Windows](https://git-scm.com/download/win) en conservant les options proposées.
-3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2.3-assistant-creatif.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
+3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v2.4-notices-professionnelles.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
 4. Double-cliquez sur **Installer.cmd** avec Internet disponible. Attendez la mention « Installation terminee ». Cette opération télécharge les dépendances dans le dossier du projet. Elle ne modifie pas Studio.
 5. Pour chaque utilisation, double-cliquez sur **Lancer.cmd**. Laissez la console ouverte pendant la session.
 
-## Nouveautés de la V2.3 · Assistant créatif
+## Nouveautés de la V2.4 · Notices professionnelles
+
+Astra crée deux notices après les contrôles du montage. Elles utilisent le même plan, les mêmes couleurs et le même ordre de pose. La génération s’effectue sur votre ordinateur, sans appel supplémentaire à l’IA. Après mise à jour, relancez **Installer.cmd** pour installer le générateur PDF.
+
+### Premier essai avec la maison
+
+1. Choisissez **Maison**, puis **Exemple local**. Envoyez « Construis une petite maison ».
+2. Cliquez sur **PDF** sous la maquette. La notice A4 s’ouvre dans votre lecteur habituel. Ses dix pages comprennent la couverture, l’inventaire illustré, les quatre sous-ensembles et les sept étapes. Les signets permettent de naviguer. Cliquez sur une vue de sous-ensemble pour rejoindre sa première étape.
+3. Cliquez sur **Notice** pour ouvrir la version interactive. Dépliez l’inventaire et les sachets, puis choisissez **Commencer**. Utilisez **Suivant**, **Précédent**, les flèches du clavier ou le champ **Étape**. Touchez une image pour l’ouvrir en grand.
+4. Activez **Mode enfant** pour agrandir les consignes et les commandes. Touchez chaque lot de pièces préparé pour le cocher. Le bouton **Suivant** reste accessible pour permettre la lecture accompagnée.
+5. Fermez puis rouvrez **Notice**. Cliquez sur **Reprendre à l’étape…**. Le navigateur mémorise localement l’étape, le mode enfant et les cases cochées pour ce plan. Cette reprise dépend du navigateur et de son autorisation de stockage local. Elle ne suit pas le fichier sur un autre appareil.
+
+### Lire les illustrations et organiser les pièces
+
+- **Vue d’ensemble** conserve le même angle au fil du montage. **Détail** agrandit la zone des ajouts. Astra compare trois angles, privilégie celui qui montre le plus de pièces nouvelles et limite les rotations inutiles. Le nom de la vue figure sur la page.
+- **Ajouts en rose** distingue les nouvelles pièces. Les flèches indiquent leurs emplacements visibles. Des flèches trop proches sont omises et leur nombre est limité à 32 par vue. Elles ne simulent pas la trajectoire mécanique d’insertion. Si des ajouts restent cachés, la notice le signale. Vérifiez la liste des pièces et, si nécessaire, faites pivoter la maquette dans **Atelier 3D**.
+- **Motif ×2**, **×4**, **×8** ou autre indique le nombre d’occurrences d’une disposition identique, à un déplacement près. Les couleurs et les orientations doivent coïncider. Chaque occurrence est déjà comptée dans les étapes et le stock. Ne multipliez pas les quantités indiquées.
+- **Sachets virtuels** regroupe les pièces dans l’ordre du montage. Un sachet contient au plus dix étapes et vise 50 pièces au maximum. Une étape de plus de 50 pièces reste entière dans son propre sachet. L’inventaire général est la somme des sachets.
+- **Sous-ensembles** montre séparément les modules de l’architecte, les groupes conservés à l’import ou dans l’atelier 3D et les éléments de la maison de démonstration. La vue isolée sert à se repérer. Elle ne change ni l’ordre de montage ni la structure du fichier Studio.
+
+### Imprimer, partager et reprendre un projet
+
+Pour imprimer ou envoyer la notice seule, utilisez **Dossier → notice.pdf**. Le PDF contient toutes les illustrations. Pour lire la version interactive sur tablette, copiez le dossier de sortie entier, extrayez-le si nécessaire et ouvrez **notice.html** dans un navigateur local. Chaque modèle d’un atelier simultané possède ses deux notices.
+
+Astra 2.4 relit les projets antérieurs et recrée les notices à l’ouverture. Les nouveaux projets portables contiennent le PDF. Pour les rouvrir, utilisez Astra 2.4 ou une version compatible. Conservez une copie de vos anciens projets avant de les réenregistrer.
+
+## Assistant créatif
 
 ### Que puis-je construire ?
 
@@ -39,7 +65,7 @@ Vous pouvez commencer par une demande dans la conversation. **Envoyer** reconna�
 
 Avec **Maison**, réglez **Modèles simultanés** sur **3** et cochez **Maximum de pièces**. Lancez l’exploration locale. Le pont, l’avion miniature et la tente de camping totalisent 16 pièces et en laissent 5. Avec **Phare**, les mêmes critères permettent de répartir les 1 200 briques entre une enceinte, un beffroi et une tour de guet.
 
-Pour un lot ou pour les pièces restantes, cliquez sur **Construire et exporter séparément**. Une page récapitulative s’ouvre après validation de toutes les maquettes. Retrouvez-la dans **Ouvrir le dossier → index.html**. Chaque modèle dispose d’un projet `.astra` limité à ses propres pièces, d’une notice, de fichiers `.io` et `.ldr` et d’un rapport de contrôle. Les trois CSV à la racine donnent le stock de départ de la recherche, la consommation cumulée et les pièces restantes. La maquette ouverte reste en place. Pour poursuivre avec le reliquat de ce lot, importez son fichier `restantes.csv` dans un nouveau projet.
+Pour un lot ou pour les pièces restantes, cliquez sur **Construire et exporter séparément**. Une page récapitulative s’ouvre après validation de toutes les maquettes. Retrouvez-la dans **Ouvrir le dossier → index.html**. Chaque modèle dispose d’un projet `.astra` limité à ses propres pièces, de deux notices, de fichiers `.io` et `.ldr` et d’un rapport de contrôle. Les trois CSV à la racine donnent le stock de départ de la recherche, la consommation cumulée et les pièces restantes. La maquette ouverte reste en place. Pour poursuivre avec le reliquat de ce lot, importez son fichier `restantes.csv` dans un nouveau projet.
 
 ### Créer sur un thème libre
 
@@ -49,12 +75,12 @@ Astra écarte les modèles hors stock, les doublons et les propositions présent
 
 ## Créer depuis une photo ou un dessin
 
-Dans **Architecte V2.3 → Photo ou dessin**, ouvrez une photographie, une illustration, un croquis ou l’image d’une construction LEGO. Vous pouvez créer un volume avec un modèle capable de lire des images, ou composer une mosaïque à plat sans clé. Le stock, les contrôles de montage et les exports Studio restent communs aux deux parcours.
+Dans **Architecte V2.4 → Photo ou dessin**, ouvrez une photographie, une illustration, un croquis ou l’image d’une construction LEGO. Vous pouvez créer un volume avec un modèle capable de lire des images, ou composer une mosaïque à plat sans clé. Le stock, les contrôles de montage et les exports Studio restent communs aux deux parcours.
 
 ### Premier essai sans clé
 
 1. Dans **Mon set**, cliquez sur **Importer CSV / XML** et choisissez [mosaique.csv](examples/mosaique.csv) dans le dossier `examples`. Il contient une plaque de 16 × 16 tenons et 390 petites plaques de sept couleurs.
-2. Sélectionnez **Exemple local** dans la conversation, puis **Architecte V2.3 → Photo ou dessin**.
+2. Sélectionnez **Exemple local** dans la conversation, puis **Architecte V2.4 → Photo ou dessin**.
 3. Cliquez sur **Exemple maison**, puis **Mosaïque locale**. Conservez les réglages initiaux. Vous devriez voir l’image de la maison à gauche et une mosaïque de 16 × 11 cases à droite, sur sa plaque de support. Elle utilise 177 pièces en 12 étapes. Il en reste 214.
 4. Cliquez sur **Vue 3D** ou glissez la maquette pour la tourner. **Dessus** retrouve la vue de comparaison. Pour essayer votre propre photo, cliquez sur **Importer une image…** et relancez **Mosaïque locale**.
 5. Cliquez sur **Revoir dans l’architecte**, contrôlez les étapes, puis **Valider et construire** pour produire les fichiers. Utilisez ensuite **Notice**, **Ouvrir dans Studio** ou **Mes projets → Enregistrer sous…**.
@@ -64,7 +90,7 @@ La mosaïque adapte la résolution aux proportions de la photo, à la plaque et 
 ### Générer et améliorer une maquette en volume avec l’IA
 
 1. Configurez un profil dans **Configuration IA** avec un modèle qui accepte les images. Pour la comparaison et la révision, il doit accepter deux images dans un même message. Le test de connexion habituel vérifie le texte uniquement. Aucun nouveau champ dans `config.json` n’est nécessaire.
-2. Chargez votre inventaire. Sélectionnez **Assistant IA → Architecte V2.3 → Photo ou dessin**. Vérifiez le fournisseur, le modèle et la destination affichés avant de lancer une action IA.
+2. Chargez votre inventaire. Sélectionnez **Assistant IA → Architecte V2.4 → Photo ou dessin**. Vérifiez le fournisseur, le modèle et la destination affichés avant de lancer une action IA.
 3. Importez une image cadrée sur un objet principal. Précisez vos priorités, par exemple « Garde les proportions de la façade, la porte bleue et le toit rouge. Simplifie les fenêtres si nécessaire. »
 4. **Analyser · IA** remplit les observations avec le sujet, les volumes, les proportions, les couleurs, les détails et les compromis possibles avec le stock. Corrigez le texte si besoin. Cette étape est facultative.
 5. **Proposer · IA** génère un nouveau plan à partir de la référence et des observations. Astra vérifie les quantités, les dimensions et la géométrie de chaque étape avant d’afficher la maquette. La photo ne montre pas nécessairement les faces cachées. Le modèle en estime la forme.
@@ -93,19 +119,19 @@ La fidélité et les couleurs guident le modèle. Les limites de taille, de piè
 
 ## Nouveautés de la V2.1 · Qualité et optimisation
 
-Ces outils fonctionnent dans **Architecte V2.3**. Le calcul du bilan, les substitutions et les corrections proposées se font sur votre ordinateur, sans appel IA supplémentaire. Les projets V1.5 et V2.0 restent lisibles. Vous pouvez reprendre un programme V2.0 en ouvrant le projet puis en choisissant **Architecte V2.3 → Reprendre le plan**.
+Ces outils fonctionnent dans **Architecte V2.4**. Le calcul du bilan, les substitutions et les corrections proposées se font sur votre ordinateur, sans appel IA supplémentaire. Les projets V1.5 et V2.0 restent lisibles. Vous pouvez reprendre un programme V2.0 en ouvrant le projet puis en choisissant **Architecte V2.4 → Reprendre le plan**.
 
 ### Repérer et renforcer un porte-à-faux en deux minutes
 
 1. Cliquez sur **Maison** pour charger le stock de 21 pièces. Gardez **Exemple local** et tapez « Construis une console ».
-2. Ouvrez **Architecte V2.3 → Préparer l’exemple → Qualité et optimisation**. L’étape 3 signale une brique en surplomb. Cliquez sur **Voir dans la 3D** pour la repérer.
+2. Ouvrez **Architecte V2.4 → Préparer l’exemple → Qualité et optimisation**. L’étape 3 signale une brique en surplomb. Cliquez sur **Voir dans la 3D** pour la repérer.
 3. Rouvrez **Qualité et optimisation** et cliquez sur **Renforcer**. Astra propose une brique jaune 2×2 sous l’extrémité libre. La console passe de trois à quatre pièces, sur trois étapes. Il reste 17 pièces.
 4. Cliquez sur **Plan précédent** pour comparer les deux versions. Un second clic permet de revenir à la variante. Ouvrez **Qualité et optimisation → Modifications** pour lire le détail.
 5. Quand la proposition vous convient, cliquez sur **Valider et construire**. Après les contrôles Studio, vous trouverez le bilan dans `qualite.json` à côté de la notice et des maquettes.
 
 ### Utiliser un set incomplet
 
-Importez [pont-equivalents.csv](examples/pont-equivalents.csv) avec **Importer CSV / XML**. Sélectionnez **Exemple local** après l’import, saisissez « Construis une passerelle » et ouvrez **Architecte V2.3**. Le menu **Pièces manquantes** détermine les adaptations autorisées au prochain calcul.
+Importez [pont-equivalents.csv](examples/pont-equivalents.csv) avec **Importer CSV / XML**. Sélectionnez **Exemple local** après l’import, saisissez « Construis une passerelle » et ouvrez **Architecte V2.4**. Le menu **Pièces manquantes** détermine les adaptations autorisées au prochain calcul.
 
 | Option | Comportement |
 | --- | --- |
@@ -138,14 +164,14 @@ La stabilité est estimée à partir du volume des boîtes des corps hors tenons
 
 Les variantes sont recalculées sur l’inventaire réel et examinées à chaque étape avant d’être proposées. Si aucune variante admissible n’est trouvée, la proposition précédente reste disponible. L’utilisateur garde la décision de construire. Les limites de 1 200 pièces et 200 étapes restent applicables.
 
-## Architecte V2.3
+## Architecte V2.4
 
-**Architecte V2.3** prépare un plan que vous pouvez examiner, modifier et approuver avant le montage. **Envoyer** conserve le fonctionnement de la V1.5, notamment pour modifier une sélection depuis l’atelier 3D.
+**Architecte V2.4** prépare un plan que vous pouvez examiner, modifier et approuver avant le montage. **Envoyer** conserve le fonctionnement de la V1.5, notamment pour modifier une sélection depuis l’atelier 3D.
 
 ### Essayer une passerelle sans clé
 
 1. Cliquez sur **Maison** pour charger ses 21 pièces. Gardez le mode **Exemple local** et remplacez le texte par « Construis une passerelle ».
-2. Cliquez sur **Architecte V2.3**, puis **Préparer l’exemple**. Vérifiez le résultat attendu dans la barre du haut. La passerelle utilise 10 pièces en 7 étapes et en laisse 11 disponibles.
+2. Cliquez sur **Architecte V2.4**, puis **Préparer l’exemple**. Vérifiez le résultat attendu dans la barre du haut. La passerelle utilise 10 pièces en 7 étapes et en laisse 11 disponibles.
 3. Cliquez sur une rampe dans la vue 3D. Son sous-ensemble et ses références s’affichent à gauche. Faites glisser la vue pour tourner et utilisez la molette pour zoomer. Décochez **Surbrillance** pour voir les couleurs réelles et **Vue complète** pour masquer les étapes suivantes.
 4. Cliquez sur **Paramètres** pour explorer les dimensions ou la position des pièces. **Recalculer** met à jour la proposition localement. Un dépassement de stock est refusé. Pour conserver le modèle de démonstration, cliquez sur **Annuler**.
 5. Cochez **Pause après chaque sous-ensemble**, puis **Valider et construire**. Après les fondations, décochez la pause et cliquez sur **Valider et poursuivre**. À la fin des six sous-ensembles, ouvrez la **Notice** ou cliquez sur **Ouvrir dans Studio**.
@@ -154,7 +180,7 @@ Vous pouvez aussi demander « maison » avec le même stock ou cliquer sur **Pha
 
 ### Concevoir avec l’IA
 
-Choisissez **Assistant IA**, décrivez votre objet, ouvrez **Architecte V2.3** et cliquez sur **Proposer avec l’IA**. Le fournisseur actif reçoit votre demande, le stock utilisable avec les dimensions des pièces et, le cas échéant, le programme de conception en cours. L’architecte peut proposer une variante ou expliquer ce qui manque. La qualité dépend du modèle et de sa capacité à respecter le format demandé. Une proposition incorrecte peut déclencher de nouveaux essais dans la limite configurée.
+Choisissez **Assistant IA**, décrivez votre objet, ouvrez **Architecte V2.4** et cliquez sur **Proposer avec l’IA**. Le fournisseur actif reçoit votre demande, le stock utilisable avec les dimensions des pièces et, le cas échéant, le programme de conception en cours. L’architecte peut proposer une variante ou expliquer ce qui manque. La qualité dépend du modèle et de sa capacité à respecter le format demandé. Une proposition incorrecte peut déclencher de nouveaux essais dans la limite configurée.
 
 Le modèle propose des sous-ensembles et des opérations. Le moteur Python calcule les placements, réserve chaque référence dans la bonne couleur et affiche les dimensions, le détail des étapes et le solde prévu. Les boutons de validation lancent les contrôles locaux sans appel IA. L’aperçu seul ne garantit pas la faisabilité.
 
@@ -170,7 +196,7 @@ Les opérations suivantes peuvent dépendre du module corrigé. Examinez le rés
 
 ### Retrouver les paramètres
 
-Après une construction V2, le dossier de sortie contient aussi `architecture.json`. Enregistrez le projet avec **Mes projets → Enregistrer sous…**. Pour le modifier plus tard, ouvrez le fichier `.astra`, puis **Architecte V2.3 → Reprendre le plan**. Ce recalcul est local. Une modification ultérieure par **Envoyer** ou l’atelier 3D conserve la maquette mais détache le programme devenu obsolète. Enregistrez une version avant ce type de modification.
+Après une construction V2, le dossier de sortie contient aussi `architecture.json`. Enregistrez le projet avec **Mes projets → Enregistrer sous…**. Pour le modifier plus tard, ouvrez le fichier `.astra`, puis **Architecte V2.4 → Reprendre le plan**. Ce recalcul est local. Une modification ultérieure par **Envoyer** ou l’atelier 3D conserve la maquette mais détache le programme devenu obsolète. Enregistrez une version avant ce type de modification.
 
 Astra 2 lit les projets de la V1.5. Ils ne contiennent pas de programme paramétrique. Conservez une copie des originaux si vous souhaitez continuer à utiliser l’ancienne application. Les nouveaux projets utilisent le format 2.
 
@@ -221,7 +247,7 @@ Les étapes du modèle principal sont conservées. Les sous-modèles intégrés 
 
 ### Ce que contient le fichier
 
-Le format `.astra` est une archive ZIP versionnée. Il contient les inventaires initial, utilisé et restant, les états de l’historique et, pour le montage validé actif, les modèles Studio et LDraw, le plan, la notice HTML, les PNG et les rapports de contrôle. Les versions antérieures sont conservées sous forme de plans et d’états de travail. Pour consulter directement les documents, décompressez une **copie** renommée en `.zip` et ouvrez le dossier `export`. Astra vérifie la structure et l’intégrité du projet avant de l’utiliser. Les documents joints ne sont pas exécutés à l’ouverture.
+Le format `.astra` est une archive ZIP versionnée. Il contient les inventaires initial, utilisé et restant, les états de l’historique et, pour le montage validé actif, les modèles Studio et LDraw, le plan, les notices HTML et PDF, les PNG et les rapports de contrôle. Les versions antérieures sont conservées sous forme de plans et d’états de travail. Pour consulter directement les documents, décompressez une **copie** renommée en `.zip` et ouvrez le dossier `export`. Astra vérifie la structure et l’intégrité du projet avant de l’utiliser. Les documents joints ne sont pas exécutés à l’ouverture.
 
 **Confidentialité.** Les profils IA, le fichier de configuration et les clés du coffre Windows sont exclus. L’archive contient vos messages, le contexte récent de la conversation et le texte en attente, en clair. N’y saisissez aucun secret et vérifiez le contenu avant de partager un projet. À la reprise, Astra utilise le fournisseur configuré sur votre PC. Un prochain envoi peut lui transmettre le contexte restauré.
 
@@ -261,14 +287,14 @@ Le rendu fonctionne localement avec la bibliothèque de Studio. L’indication *
 1. Gardez **Exemple local** et le set de 21 pièces déjà affiché. L’image initiale est un aperçu.
 2. Cliquez sur **Envoyer** avec la demande « Construis une petite maison ». Les contrôles et les rendus peuvent prendre une minute ou davantage.
 3. Le résultat attendu est une maison de 19 pièces en sept étapes. Il reste une brique jaune 3001 et une brique noire 3005. La fenêtre affiche la dernière étape. Utilisez **Préc.** et **Suiv.** pour parcourir le montage et cochez **Ajouts en rose** pour repérer les nouvelles pièces.
-4. Cliquez sur **Notice** pour lire le guide dans votre navigateur. Pour un PDF, choisissez **Ctrl + P**, puis **Enregistrer au format PDF**. Conservez les images PNG dans le même dossier que la notice.
+4. Cliquez sur **Notice** pour lire le guide dans votre navigateur. Cliquez sur **PDF** pour ouvrir la version imprimable. Conservez les images PNG dans le même dossier que la notice.
 5. Cliquez sur **Ouvrir dans Studio**. Vérifiez la présence des sept étapes dans Studio. Le bouton **Dossier** affiche aussi le fichier LDraw et les listes de pièces.
 
 ## Essayer les 1 200 pièces sans clé
 
 Dans **Mon set**, cliquez sur **Phare · 1 200 pièces** puis **Envoyer**. Ce bouton remplace le set courant. Sauvegardez vos saisies au préalable. Vous obtiendrez une tour creuse à rayures, sur une emprise de 16 × 16 tenons. Les 40 rangs utilisent 480 briques blanches, 480 rouges, 150 noires et 90 jaunes de référence 3004. Il ne reste aucune pièce. [Voir le set](examples/phare.csv).
 
-Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoyez plusieurs minutes. Saisissez un numéro dans le champ **Étape** puis appuyez sur **Entrée** pour accéder directement à une étape. La case **Ajouts en rose** affiche une vue du dessus sur les grands plans. Le bouton **Annuler** demande l’arrêt au prochain point de progression. Un appel IA en cours peut encore se terminer et être facturé.
+Les 200 étapes sont contrôlées avant le rendu des 400 illustrations. Prévoyez plusieurs minutes. Saisissez un numéro dans le champ **Étape** puis appuyez sur **Entrée** pour accéder directement à une étape. La case **Ajouts en rose** affiche le détail des ajouts sous l’angle choisi automatiquement. Le bouton **Annuler** demande l’arrêt au prochain point de progression. Un appel IA en cours peut encore se terminer et être facturé.
 
 ## Ma collection · Nouveautés de la version 1.3
 
@@ -384,9 +410,9 @@ Pour essayer sans modifier votre inventaire, ouvrez [le fichier de contrôle](ex
 
 ## Résultats et limites
 
-Chaque réussite crée un dossier daté dans `sorties`. Il contient `modele.io`, `modele.ldr`, `notice.html`, deux vues PNG par étape, `set.csv`, `utilisees.csv`, `restantes.csv`, `plan.json` et `controles.json`. Les ajouts en rose servent uniquement au repérage.
+Chaque réussite crée un dossier daté dans `sorties`. Il contient `modele.io`, `modele.ldr`, `notice.html`, `notice.pdf`, deux vues PNG par étape, `set.csv`, `utilisees.csv`, `restantes.csv`, `plan.json` et `controles.json`. Les ajouts en rose servent uniquement au repérage.
 
-Avec **Envoyer**, le modèle IA choisit les pièces, positions et étapes. Avec **Architecte V2.3**, Python développe les opérations proposées avant votre validation. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Les deux fichiers finaux sont contrôlés. Au-delà de 200 pièces ou de 40 étapes, le montage intermédiaire se fait en LDraw, puis Astra le convertit au format Studio. Les vues de la notice sont calculées progressivement. Les transparences y sont approximées et une pièce masquée peut être invisible dans la vue du dessus. Avec **Envoyer**, si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
+Avec **Envoyer**, le modèle IA choisit les pièces, positions et étapes. Avec **Architecte V2.4**, Python développe les opérations proposées avant votre validation. Astra vérifie le cumul par référence et couleur avant toute pose, puis appelle le serveur Studio en Python. Après chaque étape, il contrôle les collisions, les connexions, les couleurs et la nomenclature réelle. Les deux fichiers finaux sont contrôlés. Au-delà de 200 pièces ou de 40 étapes, le montage intermédiaire se fait en LDraw, puis Astra le convertit au format Studio. Les vues de la notice sont calculées progressivement. Les transparences y sont approximées et une pièce masquée peut rester invisible dans le détail. Avec **Envoyer**, si une étape échoue, l’IA peut corriger son plan dans la limite de 1 à 5 essais. En cas d’échec définitif, aucun nouveau modèle n’est publié. Le mode exemple utilise un plan local fixe et n’appelle aucun modèle.
 
 Cette version accepte jusqu’à **1 200 pièces et 200 étapes**, avec rotations horizontales par quarts de tour. Les attaches simplement supposées, les géométries manquantes et les couleurs inconnues bloquent la validation. Le contrôle géométrique applique les tolérances du serveur amont. Il ne garantit ni la résistance mécanique, ni la stabilité, ni la fidélité artistique à votre demande. Les modifications faites ensuite dans Studio ne sont pas réimportées.
 

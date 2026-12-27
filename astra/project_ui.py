@@ -485,7 +485,7 @@ class ProjectsDialog(QDialog):
             book = read_project(source) if from_disk else source
             state = book.current
             result = (
-                build(state.plan, state.stock(), output, progress)
+                build(state.plan, state.stock(), output, progress, groups=state.groups)
                 if state.plan
                 else None
             )
@@ -533,7 +533,7 @@ class ProjectsDialog(QDialog):
             ):
                 book = book.append("Avant import", book.current)
             book = book.append(f"Import · {path.stem[:80]}", state)
-            return book, build(plan, items, output, progress)
+            return book, build(plan, items, output, progress, groups=groups)
 
         self.replace(read, previous is None)
 

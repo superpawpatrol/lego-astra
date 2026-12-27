@@ -46,7 +46,7 @@ def publish_bundle(choice, stock, output, progress):
             )
             save_project(bundle / (name + ".astra"), project, folder, progress=progress)
             links.append(
-                f'<article><h2>{escape(model.title)}</h2><p>{allocation.total()} pièces · {state.step} étapes · niveau {model.difficulty}/5</p><a href="{name}/notice.html">Notice illustrée</a> · <a href="{name}/modele.io">Studio</a> · <a href="{name}.astra">Projet Astra</a></article>'
+                f'<article><h2>{escape(model.title)}</h2><p>{allocation.total()} pièces · {state.step} étapes · niveau {model.difficulty}/5</p><a href="{name}/notice.html">Notice interactive</a> · <a href="{name}/notice.pdf">PDF A4</a> · <a href="{name}/modele.io">Studio</a> · <a href="{name}.astra">Projet Astra</a></article>'
             )
         for name, inventory in [
             ("disponibles", stock),
