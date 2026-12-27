@@ -3,6 +3,7 @@
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QHBoxLayout,
     QLineEdit,
@@ -15,11 +16,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .architect import adjusted, compile_design, prepare, suggest
+from .architect import adjusted, prepare, suggest
 from .canvas import Canvas
 from .gui import button, label, row
+from .optimise import Policy, economise, fit
 from .parameters import Editor
 from .progressive import Construction
+from .quality import assess
+from .quality_ui import Dashboard
+from .reinforce import correct, reinforce
 from .scene import Scene
 from .studio import catalogue
 from .usage import session, summary
@@ -55,7 +60,7 @@ class Designer(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.w = parent
-        self.setWindowTitle("Astra 2 · Architecte")
+        self.setWindowTitle("Astra 2.1 · Architecte")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1140, 745)
         self.local = parent.mode.currentIndex() == 0
@@ -63,6 +68,7 @@ class Designer(QDialog):
         self.rows = []
         self.excluded = []
         self.canvas = self.job = self.result = None
+        self.previous = None
         self.problem = ""
         self.request = ""
         self.saved = parent.sessions.program
@@ -104,10 +110,35 @@ class Designer(QDialog):
         layout.addLayout(
             row(self.prompt, self.plan_btn, self.resume_btn, self.edit_btn)
         )
+        self.policy = QComboBox()
+        self.policy.addItems(
+            [
+                "Références exactes",
+                "Équivalents de même couleur",
+                "Autres couleurs autorisées",
+            ]
+        )
+        self.policy.setMinimumWidth(295)
+        self.policy.setAccessibleName("Politique de substitution")
+        self.policy.setToolTip(
+            "En cas de manque, le prochain calcul pourra proposer des équivalents du set. Les changements de couleur exigent la troisième option."
+        )
+        self.balance = button("Qualité et optimisation", self.dashboard)
+        self.undo_btn = button("Plan précédent", self.undo)
+        self.undo_btn.hide()
+        layout.addLayout(
+            row(
+                label("Pièces manquantes"),
+                self.policy,
+                None,
+                self.undo_btn,
+                self.balance,
+            )
+        )
         self.message = label(
             "Le plan sera présenté avant construction. Chaque demande IA envoie votre texte, le stock utilisable et, s’il existe, le programme en cours au fournisseur."
             if not self.local
-            else "Préparez une maison, un pont ou un phare sans clé. Vous pourrez modifier les paramètres avant le montage.",
+            else "Préparez une maison, un pont, une console ou un phare sans clé. Vous pourrez modifier les paramètres avant le montage.",
             wrap=True,
         )
         self.message.setMaximumHeight(65)
@@ -188,6 +219,7 @@ class Designer(QDialog):
     def actions(self):
         enabled = bool(self.flow.proposal and self.flow.proposal.ends)
         self.build_btn.setEnabled(enabled)
+        self.balance.setEnabled(enabled)
         self.repair_btn.setEnabled(enabled)
         if not enabled:
             self.adjust_btn.setEnabled(False)
@@ -221,33 +253,105 @@ class Designer(QDialog):
 
     def generate(self):
         request = self.prompt.text().strip()
+        policy = Policy(self.policy.currentIndex())
         current = self.flow.proposal.program if self.flow.proposal else self.saved
 
         def calculate(job):
             plan, rows, excluded = prepare(
-                request, self.flow.stock, self.local, job.report, current=current
+                request,
+                self.flow.stock,
+                self.local,
+                job.report,
+                current=current,
+                policy=policy,
             )
             return self.preview(job, plan, rows, excluded, request)
 
         self.start("review", calculate)
 
-    def preview(self, job, plan, rows, excluded, request, note=""):
+    def preview(self, job, plan, rows, excluded, request, note="", baseline=None):
         job.report("Calcul de l’aperçu 3D local")
         scene = Scene(plan.plan) if plan.ends else None
+        if scene:
+            job.report("Analyse des appuis et de l’accès à chaque étape")
+            assess(plan, scene, baseline)
         job.report("Préparation de la revue")
         return plan, rows, excluded, request, scene, note
+
+    def dashboard(self):
+        dlg = Dashboard(self)
+        if dlg.exec():
+            if dlg.action == "locate":
+                frame = dlg.frames[dlg.steps.currentRow()]
+                self.locate(frame)
+            else:
+                self.improve(dlg.action)
+        dlg.deleteLater()
+
+    def locate(self, frame):
+        p = self.flow.proposal
+        module = next(i for i, end in enumerate(p.ends) if end >= frame.step)
+        self.whole.setChecked(False)
+        self.list.setCurrentRow(module)
+        self.highlight.setChecked(True)
+        self.canvas.step = frame.step
+        self.canvas.selected = frame.problem_ids or set(p.groups[module].ids)
+        self.canvas.redraw()
+        self.hint.setText(
+            f"Étape {frame.step} · marge {frame.margin:.2f} tenons · {len(frame.overhang)} en surplomb · {len(frame.access)} accès à vérifier"
+        )
+
+    def improve(self, action):
+        source = self.flow.proposal
+        colors = Policy(self.policy.currentIndex()) == Policy.COLORS
+
+        def calculate(job):
+            if action == "strengthen":
+                proposal = reinforce(
+                    source, self.canvas.scene, self.rows, job.report, colors
+                )
+            elif action == "save":
+                proposal = economise(source, self.rows, job.report)
+            else:
+                proposal = correct(source, self.rows, job.report)
+            note = proposal.changes[-1] + " · Vérifiez la variante avant de valider."
+            return self.preview(
+                job,
+                proposal,
+                self.rows,
+                self.excluded,
+                self.request,
+                note,
+                source.frames,
+            )
+
+        self.start("review", calculate)
+
+    def undo(self):
+        if self.previous and not self.job:
+            proposal, rows, excluded, request, scene = self.previous
+            self.present(
+                proposal,
+                rows,
+                excluded,
+                request,
+                scene,
+                "Proposition précédente rétablie.",
+            )
 
     def resume(self):
         self.recalculate(self.saved, "Reprise du programme enregistré")
 
     def recalculate(self, program, request):
+        policy = Policy(self.policy.currentIndex())
+
         def calculate(job):
             job.report("Recalcul sur le stock disponible")
             rows, excluded = (
                 (self.rows, self.excluded) if self.rows else catalogue(self.flow.stock)
             )
             return self.preview(
-                job, compile_design(program, rows), rows, excluded, request
+                job, fit(program, rows, policy), rows, excluded, request
             )
 
         self.start("review", calculate)
@@ -350,9 +454,22 @@ class Designer(QDialog):
             self.status.setToolTip(proposal.program.message)
             self.w.say("Astra", proposal.program.message)
             return
+        if self.flow.proposal:
+            self.previous = (
+                self.flow.proposal,
+                self.rows,
+                self.excluded,
+                self.request,
+                self.canvas.scene,
+            )
+            self.undo_btn.show()
         self.rows, self.excluded, self.request = rows, excluded, request
         self.problem = ""
         self.flow.review(proposal)
+        issues = sum(f.warning or f.illegal for f in proposal.frames)
+        self.balance.setText(
+            "Qualité et optimisation" + (f" · {issues} à vérifier" if issues else "")
+        )
         used = proposal.plan.usage().total()
         self.stats.setText(
             f"{used} pièces · {len(proposal.plan.steps)} étapes · {self.flow.stock.total() - used} restantes"
@@ -389,6 +506,8 @@ class Designer(QDialog):
             note
             or "Proposition à vérifier. Les contrôles Studio s’effectueront après validation."
         )
+        if proposal.changes and not note:
+            status = f"{len(proposal.changes)} adaptation(s) · {proposal.changes[0]} · Consultez les modifications dans Qualité avant de valider."
         if excluded:
             status += f" {len(excluded)} référence(s) écartée(s) par Studio."
         self.status.setToolTip(", ".join(excluded))

@@ -150,7 +150,7 @@ class Assembly:
         self.reports.extend(batch)
         self.counts = cumulative
 
-    def publish(self, plan, progress, program=None):
+    def publish(self, plan, progress, program=None, quality=None):
         if not self.steps or self.steps != plan.steps or self.counts != plan.usage():
             raise ValueError(
                 "Toutes les étapes doivent être validées avant publication."
@@ -172,6 +172,10 @@ class Assembly:
                     for stem in ("etape", "ajouts"):
                         filename = f"{stem}-{i:02}.png"
                         copyfile(self.images / filename, folder / filename)
+            if quality:
+                (folder / "qualite.json").write_text(
+                    json.dumps(quality, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
             if program:
                 (folder / "architecture.json").write_text(
                     program.model_dump_json(indent=2), encoding="utf-8"

@@ -15,9 +15,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .architect import compile_design, parse
+from .architect import parse
 from .gui import button, label, row
 from .operations import Blueprint
+from .optimise import Policy, fit
 
 FIELDS = {
     "part": "Référence LDraw",
@@ -199,7 +200,11 @@ class Editor(QDialog):
             if not self.program.modules:
                 raise ValueError("Ajoutez au moins un sous-ensemble.")
             if self.parent().rows:
-                compile_design(self.program, self.parent().rows)
+                fit(
+                    self.program,
+                    self.parent().rows,
+                    Policy(self.parent().policy.currentIndex()),
+                )
         except ValueError as exc:
             self.error.setText(str(exc)[:320])
             return
