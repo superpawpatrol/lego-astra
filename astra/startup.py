@@ -14,6 +14,7 @@ from .storage import initialize
 def smoke(app, window, theme):
     """Recette de l'application installée, sans appel réseau ni bibliothèque commerciale."""
     from PIL import Image
+    from PySide6.QtWidgets import QLabel
 
     from .caveman import encode
     from .collection import load
@@ -48,6 +49,11 @@ def smoke(app, window, theme):
     app.processEvents()
     if window.image.isNull() or window.stock.total() != 21:
         raise ValueError("Exemple incomplet")
+    font = window.support.fontMetrics()
+    if not all(
+        font.inFont(c) for c in "Référence à vérifier"
+    ) or font.horizontalAdvance("iii") >= font.horizontalAdvance("WWW"):
+        raise ValueError("Police de l’interface indisponible ou illisible")
     if not window.grab().save(str(DATA / f"atelier-{theme}.png")):
         raise OSError("Capture de recette impossible")
     from .support import Support
@@ -59,11 +65,24 @@ def smoke(app, window, theme):
         raise OSError("Capture de l’assistance impossible")
     support.close()
     alert = QMessageBox(window)
+    alert.setOption(QMessageBox.Option.DontUseNativeDialog)
     alert.setText("Référence de pièce à vérifier")
     alert.show()
     app.processEvents()
     if not alert.grab().save(str(DATA / f"atelier-message-{theme}.png")):
         raise OSError("Capture du message impossible")
+    # Mesurer les pixels du libellé, sans inclure le cadre ni le bouton OK.
+    text = next(
+        label for label in alert.findChildren(QLabel) if label.text() == alert.text()
+    )
+    region = alert.grab(text.geometry()).toImage()
+    levels = [
+        region.pixelColor(x, y).lightness()
+        for x in range(region.width())
+        for y in range(region.height())
+    ]
+    if not levels or max(levels) - min(levels) < 120:
+        raise ValueError("Contraste insuffisant du texte de l’alerte")
     alert.close()
     window.close()
 
@@ -86,7 +105,7 @@ def main():
             app.styleHints().setColorScheme(
                 Qt.ColorScheme.Dark if theme == "dark" else Qt.ColorScheme.Light
             )
-            # Le pilote hors écran ne suit pas le thème du bureau Windows.
+            # Reproduire les deux palettes quel que soit le thème du poste de test.
             from PySide6.QtGui import QColor, QPalette
 
             palette = app.palette()
