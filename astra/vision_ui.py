@@ -78,7 +78,7 @@ class VisionDialog(QDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.owner = owner
-        self.setWindowTitle("Astra 2.3 · Photo ou dessin")
+        self.setWindowTitle("Astra 2.4 · Photo ou dessin")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1120, 730)
         self.job = self.picture = self.canvas = self.cfg = None

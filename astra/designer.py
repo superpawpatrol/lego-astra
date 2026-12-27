@@ -60,7 +60,7 @@ class Designer(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.w = parent
-        self.setWindowTitle("Astra 2.3 · Architecte")
+        self.setWindowTitle("Astra 2.4 · Architecte")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1140, 745)
         self.local = parent.mode.currentIndex() == 0

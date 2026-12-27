@@ -62,6 +62,11 @@ class Studio(unittest.TestCase):
         folder = w.current.folder
         self.assertEqual(w.index, 6)
         self.assertTrue(w.launch.isEnabled())
+        self.assertTrue(w.pdf.isEnabled())
+        with patch.object(w, "open_file") as open_file:
+            w.pdf.click()
+            open_file.assert_called_once_with(folder / "notice.pdf")
+        self.assertTrue((folder / "notice.pdf").read_bytes().startswith(b"%PDF-"))
         w.prev.click()
         w.highlight.click()
         self.assertEqual(w.index, 5)

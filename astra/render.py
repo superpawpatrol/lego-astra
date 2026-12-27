@@ -1,10 +1,11 @@
-"""Vues cumulatives des grands plans. Géométrie et rasterisation du MCP épinglé."""
+"""Vues cumulatives pour notices. Géométrie et rasterisation du MCP épinglé."""
 
 import math
-from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageOps
+
+from .guide import Shot, illustrate
 
 
 class View:
@@ -30,7 +31,11 @@ class View:
         self.last = np.zeros((h, w), dtype=bool)
         self.part_count = 0
 
-    def add(self, tris, colors, alpha, part):
+    def add(self, tris, colors, alpha, part, count):
+        first = self.part_count + 1
+        self.part_count += count
+        if not len(tris):
+            return
         # Couche visible la plus proche. La notice utilise une teinte sur fond clair
         # pour les pièces translucides. Aucun changement dans les fichiers Studio.
         view = tris @ self.matrix
@@ -51,14 +56,19 @@ class View:
         a = alpha[:, None] / 255.0
         rgb = colors * shade[:, None] * a + 243 * (1 - a)
         self.rgb[hit] = np.clip(rgb[idx], 0, 255).astype(np.uint8)
-        self.owner[hit] = part[idx] + self.part_count + 1
-        self.part_count += int(part.max()) + 1
+        self.owner[hit] = part[idx] + first
         self.last[hit] = True
 
-    def save(self, path: Path, highlight: bool):
+    def score(self):
+        # Le nombre d'ajouts lisibles prime sur leur aire, pour ne pas
+        # sacrifier une petite pièce derrière une grande.
+        ids, counts = np.unique(self.owner[self.last], return_counts=True)
+        return len(ids), float(np.sqrt(counts).sum())
+
+    def picture(self, highlight):
         rgb = self.rgb.copy()
         if highlight:
-            rgb[self.last] = [255, 42, 169]
+            rgb[self.last] = [255, 65, 157]
         outline = np.zeros_like(self.last)
         for a, b in [(np.s_[:-1, :], np.s_[1:, :]), (np.s_[:, :-1], np.s_[:, 1:])]:
             outline[a] |= self.owner[a] != self.owner[b]
@@ -76,26 +86,71 @@ class View:
         rgb[outline] = np.where(
             edge.max(axis=1, keepdims=True) < 65, edge * 0.4 + 65, edge * 0.29 + 18
         ).astype(np.uint8)
-        # Recentrer les étapes initiales qui n'occupent qu'une fraction du cadre.
-        y, x = np.nonzero(self.owner)
-        image = Image.fromarray(rgb)
-        if len(y):
-            image = image.crop(
-                (
-                    max(0, int(x.min()) - 20),
-                    max(0, int(y.min()) - 20),
-                    int(x.max()) + 21,
-                    int(y.max()) + 21,
-                )
-            )
-        image.thumbnail((920, 720), Image.Resampling.LANCZOS)
+        return Image.fromarray(rgb)
+
+    def save(self, path, highlight=False):
+        mask = self.last if highlight and self.last.any() else self.owner != 0
+        y, x = np.nonzero(mask)
+        if not len(x):
+            raise ValueError("Aucune surface visible pour cette étape.")
+        # Repère resserré sur les ajouts, avec une marge de contexte et
+        # de la place au-dessus pour le sens de pose.
+        pad = max(45, round(max(np.ptp(x), np.ptp(y)) * 0.40)) if highlight else 22
+        left, top = int(x.min()) - pad, int(y.min()) - pad
+        right, bottom = int(x.max()) + pad + 1, int(y.max()) + pad + 1
+        img = ImageOps.expand(self.picture(highlight), border=pad, fill=(243, 243, 243))
+        crop = img.crop((left + pad, top + pad, right + pad, bottom + pad))
+        scale = min(920 / crop.width, 720 / crop.height)
+        crop = crop.resize(
+            (round(crop.width * scale), round(crop.height * scale)),
+            Image.Resampling.LANCZOS,
+        )
         canvas = Image.new("RGB", (920, 720), (243, 243, 243))
-        canvas.paste(image, ((920 - image.width) // 2, (720 - image.height) // 2))
+        ox, oy = (920 - crop.width) // 2, (720 - crop.height) // 2
+        canvas.paste(crop, (ox, oy))
+        targets = []
+        if highlight and self.last.any():
+            draw = ImageDraw.Draw(canvas)
+            owners = self.owner[y, x]
+            for pid in np.unique(owners)[:32]:
+                # L'extrémité touche un pixel visible de la pièce visée.
+                px, py = x[owners == pid], y[owners == pid]
+                nearest = np.argmin((px - px.mean()) ** 2 + (py - py.min()) ** 2)
+                ax = round(ox + (px[nearest] - left) * scale)
+                ay = round(oy + (py[nearest] - top) * scale)
+                if any(abs(ax - a) < 36 and abs(ay - b) < 65 for a, b in targets):
+                    continue
+                targets.append((ax, ay))
+                length = min(ay - 3, 58)
+                for extra, fill in [(3, "white"), (0, "#073a50")]:
+                    draw.line(
+                        (ax, ay - length, ax, ay - 14), fill=fill, width=8 + 2 * extra
+                    )
+                    draw.polygon(
+                        [
+                            (ax - 13 - extra, ay - 19 - extra),
+                            (ax + 13 + extra, ay - 19 - extra),
+                            (ax, ay + extra),
+                        ],
+                        fill=fill,
+                    )
         canvas.save(path, compress_level=2)
-        self.last.fill(False)
+        return len(targets)
 
 
-def render_book(s, ldr, folder, progress):
+def choose(views, previous):
+    scores = [v.score() for v in views]
+    best = max(range(len(scores)), key=scores.__getitem__)
+    # Hystérésis pour limiter les rotations entre deux étapes proches.
+    if (
+        scores[previous][0] == scores[best][0]
+        and scores[previous][1] >= 0.80 * scores[best][1]
+    ):
+        best = previous
+    return best, scores[best][0]
+
+
+def render_book(s, ldr, folder, progress, book):
     """Le LDraw validé est l'unique source des positions et des limites d'étape."""
     model = s.Model.load(str(ldr))
     geo = s.geo_for(model)
@@ -110,28 +165,40 @@ def render_book(s, ldr, folder, progress):
     # qu'une relecture géométrique des préfixes 1, 2, 4, 8, … du montage.
     ends = np.cumsum([len(lines) for lines in groups.values()])
     all_lines = [sub.lines[p.line] for p in placements]
+    if [len(lines) for lines in groups.values()] != [
+        len(step.parts) for step in book.plan.steps
+    ]:
+        raise ValueError("Étapes du fichier LDraw non conformes au plan.")
+    illustrate(s, model, all_lines, book, progress)
     next_frame = 1
+    angles = [
+        ("Avant droit", 35, 28),
+        ("Arrière gauche", 215, 30),
+        ("Vue plongeante", 0, 72),
+    ]
+    previous = 0
     for i, lines in groups.items():
         progress(f"Illustrations · étape {i} sur {len(groups)}")
         if i == next_frame:
             end = min(len(groups), max(1, 2 * (i - 1)))
             next_frame = end + 1
             camera_bounds = bounds[: 8 * ends[end - 1]]
-            front = View(s, camera_bounds, 35, 27)
-            top = View(s, camera_bounds, 0, 90)
+            views = [View(s, camera_bounds, az, el) for _, az, el in angles]
             if i > 1:
                 for start in range(0, ends[i - 2], 12):
-                    batch = s.Sub(
-                        "batch", all_lines[start : min(start + 12, ends[i - 2])]
-                    )
-                    mesh = s.model_triangles(model, batch)
-                    front.add(*mesh)
-                    top.add(*mesh)
-                top.last.fill(False)
+                    chunk = all_lines[start : min(start + 12, ends[i - 2])]
+                    mesh = s.model_triangles(model, s.Sub("batch", chunk))
+                    for view in views:
+                        view.add(*mesh, len(chunk))
+        for view in views:
+            view.last.fill(False)
         for start in range(0, len(lines), 12):
-            batch = s.Sub("batch", lines[start : start + 12])
-            mesh = s.model_triangles(model, batch)
-            front.add(*mesh)
-            top.add(*mesh)
-        front.save(folder / f"etape-{i:02}.png", False)
-        top.save(folder / f"ajouts-{i:02}.png", True)
+            chunk = lines[start : start + 12]
+            mesh = s.model_triangles(model, s.Sub("batch", chunk))
+            for view in views:
+                view.add(*mesh, len(chunk))
+        previous, visible = choose(views, previous)
+        selected = views[previous]
+        views[0].save(folder / f"etape-{i:02}.png")
+        arrows = selected.save(folder / f"ajouts-{i:02}.png", True)
+        book.shots.append(Shot(angles[previous][0], len(lines) - visible, arrows))

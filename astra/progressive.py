@@ -51,5 +51,9 @@ class Construction:
                 return None
         progress("Tous les sous-ensembles sont contrôlés")
         return self.workspace.publish(
-            p.plan, progress, p.program, report(p.frames, self.stock, p.plan, p.changes)
+            p.plan,
+            progress,
+            p.program,
+            report(p.frames, self.stock, p.plan, p.changes),
+            groups=p.groups,
         )

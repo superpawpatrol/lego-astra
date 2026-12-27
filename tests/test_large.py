@@ -75,6 +75,9 @@ class FullCapacity(unittest.TestCase):
         for text in [model, (folder / "modele.ldr").read_text()]:
             self.assertEqual(text.count("0 STEP"), 200)
             self.assertEqual(sum(r.startswith("1 ") for r in text.splitlines()), 1200)
+        pdf = (folder / "notice.pdf").read_bytes()
+        self.assertTrue(pdf.startswith(b"%PDF-"))
+        self.assertIn(b"%%EOF", pdf[-30:])
         manual = (folder / "notice.html").read_text(encoding="utf-8")
         self.assertEqual(manual.count("<section"), 200)
         for i in range(1, 201):
