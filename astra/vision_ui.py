@@ -23,10 +23,12 @@ from PySide6.QtWidgets import (
 from .canvas import Canvas
 from .designer import Task
 from .gui import button, label, row
+from .locations import DATA as ROOT
+from .locations import RESOURCES
 from .mosaic import mosaic
 from .optimise import Policy
 from .providers import Config
-from .studio import ROOT, catalogue
+from .studio import catalogue
 from .usage import summary
 from .vision import Preferences, describe, design, load_picture, prepare_image
 
@@ -78,7 +80,7 @@ class VisionDialog(QDialog):
     def __init__(self, owner):
         super().__init__(owner)
         self.owner = owner
-        self.setWindowTitle("Astra 2.4 · Photo ou dessin")
+        self.setWindowTitle("Astra 3.0 · Photo ou dessin")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1120, 730)
         self.job = self.picture = self.canvas = self.cfg = None
@@ -104,7 +106,7 @@ class VisionDialog(QDialog):
         toolbar.addLayout(self.swatches)
         toolbar.addStretch()
         self.example = button(
-            "Exemple maison", lambda: self.load(ROOT / "examples/maison.png")
+            "Exemple maison", lambda: self.load(RESOURCES / "examples/maison.png")
         )
         toolbar.addWidget(self.example)
         layout.addLayout(toolbar)

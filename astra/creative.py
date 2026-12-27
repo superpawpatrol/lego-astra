@@ -11,12 +11,13 @@ from pydantic import Field
 
 from .architect import RULES, Proposal, compile_design, parse
 from .caveman import encode
+from .locations import DATA as ROOT
 from .operations import Blueprint, Instruction
 from .providers import Config, ProviderError, complete
 from .recipes import placed, recipes
 from .scene import Scene
 from .stock import Stock, check_stock
-from .studio import ROOT, catalogue
+from .studio import catalogue
 from .usage import mark_correction
 from .vision import Preferences, inspect_proposal
 

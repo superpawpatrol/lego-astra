@@ -1,12 +1,6 @@
-"""Point d’entrée Windows, appelé par Lancer.cmd."""
+"""Point d’entrée de la distribution Windows et du lancement depuis les sources."""
 
-import sys
+from .startup import main
 
-from PySide6.QtWidgets import QApplication
-
-from .gui import Window
-
-app = QApplication(sys.argv)
-window = Window()
-window.show()
-sys.exit(app.exec())
+if __name__ == "__main__":
+    raise SystemExit(main())

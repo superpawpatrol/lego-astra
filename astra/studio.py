@@ -7,25 +7,29 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from .locations import DATA, RESOURCES, detect_studio, library_present
 from .stock import Stock, check_stock, key
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = RESOURCES
 VENDOR = ROOT / "vendor" / "BrickLink-Studio-MCP"
-os.environ.setdefault("STUDIO_DIR", r"C:\Program Files\Studio 2.0")
+os.environ["STUDIO_DIR"] = str(detect_studio(os.environ, DATA))
 
 
 @lru_cache
 def api():
     home = Path(os.environ["STUDIO_DIR"])
-    if not (home / "ldraw" / "parts").is_dir() or not all(
-        (home / "data" / p).is_file()
-        for p in ["StudioColorDefinition.txt", "StudioPartDefinition2.txt"]
-    ):
+    if not library_present(home):
         raise ValueError(
-            f"Bibliothèque Studio absente dans {home}. Installez Studio 2.0 ou corrigez STUDIO_DIR puis relancez."
+            f"Bibliothèque Studio absente dans {home}. Installez Studio ou ouvrez le menu Assistance pour indiquer son dossier (STUDIO_DIR)."
         )
+    return load_server()
+
+
+@lru_cache
+def load_server():
+    """Contrôler le chemin du MCP local, même lors de la recette sans Studio."""
     if not (VENDOR / "server.py").is_file():
-        raise ValueError("Serveur Studio absent. Relancez Installer.cmd.")
+        raise ValueError("Serveur Studio absent. Réinstallez Astra.")
     sys.path.insert(0, str(VENDOR))
     s = importlib.import_module("server")
     if Path(s.__file__).resolve() != VENDOR / "server.py":

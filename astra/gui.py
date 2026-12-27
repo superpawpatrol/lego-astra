@@ -44,17 +44,19 @@ from .assistant import design
 from .collection_ui import CollectionDialog
 from .export import legend
 from .import_dialog import ImportDialog
+from .locations import DATA as ROOT
+from .locations import RESOURCES
 from .plan import house
 from .profiles import PROVIDERS, read_profiles
 from .projects import reassign
 from .providers import Config
 from .settings import ConnectionTest, Journal, Settings
 from .stock import add, key, read_stock, write_stock
-from .studio import ROOT, api
+from .studio import api
 from .tower import lighthouse
 from .usage import record, session, summary
 
-EXAMPLE = ROOT / "examples" / "maison.csv"
+EXAMPLE = RESOURCES / "examples" / "maison.csv"
 PROMPT = "Construis une petite maison."
 CENTER = Qt.AlignmentFlag.AlignCenter
 
@@ -141,7 +143,7 @@ class Window(QMainWindow):
         self.setWindowIcon(QIcon(logo()))
         self.resize(1290, 790)
         self.setMinimumSize(1040, 660)
-        self.setStyleSheet((ROOT / "astra/style.qss").read_text(encoding="utf-8"))
+        self.setStyleSheet((RESOURCES / "astra/style.qss").read_text(encoding="utf-8"))
         self.worker = None
         self.connection = None
         self.history = []
@@ -212,7 +214,7 @@ class Window(QMainWindow):
         self.prompt.setFixedHeight(92)
         chat.addWidget(self.prompt)
         self.send = button("Envoyer", self.submit)
-        self.architect = button("Architecte V2.4", self.open_designer, True)
+        self.architect = button("Architecte V3.0", self.open_designer, True)
         self.architect.setToolTip(
             "Proposer un plan paramétrique et valider avant le montage. Les modifications ciblées utilisent Envoyer."
         )
@@ -384,7 +386,7 @@ class Window(QMainWindow):
         self.reset_set(read_stock(EXAMPLE), True, mode=0)
 
     def tower_set(self):
-        if not self.reset_set(read_stock(ROOT / "examples/phare.csv"), mode=0):
+        if not self.reset_set(read_stock(RESOURCES / "examples/phare.csv"), mode=0):
             return
         self.demo = lighthouse()
         self.open3d.setEnabled(True)
@@ -708,7 +710,7 @@ class Window(QMainWindow):
             self.prompt.clear()
             self.sessions.groups = proposal.groups
             self.sessions.program = proposal.program
-            self.show_result(result, "Architecte V2.4")
+            self.show_result(result, "Architecte V3.0")
         dialog.deleteLater()
 
     def open_workshop(self):

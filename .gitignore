@@ -10,3 +10,10 @@ correspondances.local.json
 journal.local.json
 *.sqlite3*
 *.astra
+build/
+dist/
+*.spec
+studio.local.txt
+sauvegardes/
+diagnostic.local.json
+version.local.json
