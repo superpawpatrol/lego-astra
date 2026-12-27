@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import __version__
+from . import __version__, maintenance
 from .assistant import design
 from .collection_ui import CollectionDialog
 from .export import legend
@@ -306,14 +306,24 @@ class Window(QMainWindow):
         inv.addLayout(row(self.load, self.save))
         inv.addLayout(row(self.example, self.empty))
         inv.addWidget(self.tower)
-        self.status = label("")
-        layout.addLayout(row(label("  "), self.status, None))
+        self.status = label("", wrap=True)
+        self.support = button("Assistance et mises à jour", self.open_support)
+        layout.addLayout(row(label("  "), self.status, None, self.support, label(" ")))
         from .project_ui import Sessions
 
         self.sessions = Sessions(self)
         self.sessions.loading = True
         self.example_set()
         self.sessions.loading = False
+
+    def open_support(self):
+        if self.worker or self.connection:
+            return
+        from .support import Support
+
+        dialog = Support(self, ROOT)
+        dialog.exec()
+        dialog.deleteLater()
 
     def open_projects(self):
         from .project_ui import ProjectsDialog
@@ -595,6 +605,7 @@ class Window(QMainWindow):
         job = self.connection
         self.connection = None
         self.log_calls(job)
+        maintenance.record(ROOT, "connexion", "erreur" if job.error else "ok")
         self.busy(False)
         self.test_button.setText("Tester la connexion IA")
         job.deleteLater()
@@ -810,6 +821,7 @@ class Window(QMainWindow):
         self.open3d.setEnabled(not flag and bool(self.current or self.demo))
         self.unlock.setEnabled(not flag)
         for w in [
+            self.support,
             self.projects_button,
             self.architect,
             self.ideas,
@@ -839,6 +851,7 @@ class Window(QMainWindow):
         self.busy(False)
         job.deleteLater()
         if job.error:
+            maintenance.record(ROOT, "construction", "erreur")
             self.say("Astra", job.error, keep=False)
             self.prompt.setPlainText(self.request)
             self.status.setText("Aucun changement du stock ni de la maquette.")
@@ -869,6 +882,7 @@ class Window(QMainWindow):
         )
 
     def show_result(self, result, revision=None):
+        maintenance.record(ROOT, "construction", "ok")
         self.open3d.setEnabled(True)
         self.current = result
         self.refresh()

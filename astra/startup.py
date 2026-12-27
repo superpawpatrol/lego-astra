@@ -50,6 +50,21 @@ def smoke(app, window, theme):
         raise ValueError("Exemple incomplet")
     if not window.grab().save(str(DATA / f"atelier-{theme}.png")):
         raise OSError("Capture de recette impossible")
+    from .support import Support
+
+    support = Support(window, DATA)
+    support.show()
+    app.processEvents()
+    if not support.grab().save(str(DATA / f"atelier-assistance-{theme}.png")):
+        raise OSError("Capture de l’assistance impossible")
+    support.close()
+    alert = QMessageBox(window)
+    alert.setText("Référence de pièce à vérifier")
+    alert.show()
+    app.processEvents()
+    if not alert.grab().save(str(DATA / f"atelier-message-{theme}.png")):
+        raise OSError("Capture du message impossible")
+    alert.close()
     window.close()
 
 
@@ -71,9 +86,34 @@ def main():
             app.styleHints().setColorScheme(
                 Qt.ColorScheme.Dark if theme == "dark" else Qt.ColorScheme.Light
             )
+            # Le pilote hors écran ne suit pas le thème du bureau Windows.
+            from PySide6.QtGui import QColor, QPalette
+
+            palette = app.palette()
+            for role in ("Window", "Base", "Button"):
+                palette.setColor(
+                    getattr(QPalette.ColorRole, role),
+                    QColor("#202020" if theme == "dark" else "#ffffff"),
+                )
+            for role in ("WindowText", "Text", "ButtonText"):
+                palette.setColor(
+                    getattr(QPalette.ColorRole, role),
+                    QColor("#ffffff" if theme == "dark" else "#202020"),
+                )
+            app.setPalette(palette)
+        import os
+
         from .gui import Window
+        from .locations import studio_present
+        from .maintenance import record
 
         window = Window()
+        record(DATA, "demarrage", "ok")
+        record(
+            DATA,
+            "studio",
+            "ok" if studio_present(Path(os.environ["STUDIO_DIR"])) else "absent",
+        )
         if test:
             smoke(app, window, theme)
             return 0

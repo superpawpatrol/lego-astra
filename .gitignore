@@ -17,3 +17,5 @@ studio.local.txt
 sauvegardes/
 diagnostic.local.json
 version.local.json
+mises-a-jour/
+session.lock
