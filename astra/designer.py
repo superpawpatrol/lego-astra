@@ -60,7 +60,7 @@ class Designer(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.w = parent
-        self.setWindowTitle("Astra 2.2 · Architecte")
+        self.setWindowTitle("Astra 2.3 · Architecte")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(1140, 745)
         self.local = parent.mode.currentIndex() == 0
@@ -115,6 +115,7 @@ class Designer(QDialog):
         layout.addLayout(
             row(
                 self.prompt,
+                button("Idées", self.open_ideas),
                 self.vision_btn,
                 self.plan_btn,
                 self.resume_btn,
@@ -217,6 +218,20 @@ class Designer(QDialog):
             btn.setAutoDefault(False)
         self.actions()
         self.finished.connect(self.dispose)
+
+    def open_ideas(self):
+        from .creative_ui import Ideas
+
+        dlg = Ideas(self)
+        try:
+            if dlg.exec() and dlg.choice:
+                self.present(*dlg.choice)
+                self.prompt.setText(self.request)
+                self.actions()
+                return True
+            return False
+        finally:
+            dlg.deleteLater()
 
     def open_vision(self):
         from .vision_ui import VisionDialog

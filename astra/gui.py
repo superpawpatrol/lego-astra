@@ -212,11 +212,15 @@ class Window(QMainWindow):
         self.prompt.setFixedHeight(92)
         chat.addWidget(self.prompt)
         self.send = button("Envoyer", self.submit)
-        self.architect = button("Architecte V2.2", self.open_designer, True)
+        self.architect = button("Architecte V2.3", self.open_designer, True)
         self.architect.setToolTip(
             "Proposer un plan paramétrique et valider avant le montage. Les modifications ciblées utilisent Envoyer."
         )
         chat.addLayout(row(self.send, self.architect))
+        self.ideas = button(
+            "Que puis-je construire ?", lambda: self.open_designer(ideas=True)
+        )
+        chat.addWidget(self.ideas)
         self.note = label("Aucun appel à une API.", wrap=True)
         chat.addWidget(self.note)
 
@@ -667,7 +671,7 @@ class Window(QMainWindow):
                 f"Ouverture impossible. Vérifiez Studio.exe et STUDIO_DIR.\n{exc}"
             )
 
-    def open_designer(self):
+    def open_designer(self, *, ideas=False):
         from .designer import Designer
 
         if self.worker or self.connection:
@@ -679,6 +683,10 @@ class Window(QMainWindow):
         if not self.stock:
             return self.warn("Set vide. Importez un inventaire avant de concevoir.")
         dialog = Designer(self)
+        if ideas and not dialog.open_ideas():
+            dialog.reject()
+            dialog.deleteLater()
+            return
         dialog.exec()
         result = dialog.result
         if result:
@@ -692,7 +700,7 @@ class Window(QMainWindow):
             self.prompt.clear()
             self.sessions.groups = proposal.groups
             self.sessions.program = proposal.program
-            self.show_result(result, "Architecte V2.2")
+            self.show_result(result, "Architecte V2.3")
         dialog.deleteLater()
 
     def open_workshop(self):
@@ -769,6 +777,10 @@ class Window(QMainWindow):
         self.request = self.prompt.toPlainText().strip()
         if not self.request or len(self.request) > 4000:
             return self.warn("Saisissez entre 1 et 4 000 caractères.")
+        from .creative import creative_request
+
+        if not self.selection and creative_request(self.request):
+            return self.open_designer(ideas=True)
         self.say("Vous", self.request)
         self.prompt.clear()
         self.worker = Worker(
@@ -790,6 +802,7 @@ class Window(QMainWindow):
         for w in [
             self.projects_button,
             self.architect,
+            self.ideas,
             self.collection,
             self.more,
             self.less,
