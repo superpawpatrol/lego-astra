@@ -41,7 +41,7 @@ jobs:
           .venv\Scripts\python.exe -m pip install pyinstaller==6.19.0
           if ($LASTEXITCODE) { exit 1 }
           git clone --quiet --depth 1 --branch bin-v5.1.0 https://github.com/JuliusBrussee/caveman.git build/caveman
-          if ((git -C build/caveman rev-parse HEAD) -ne 'addd4d154433dad01da8cabb890ae300351c6439') { throw "Licence Caveman inattendue" }
+          if ((git -C build/caveman rev-parse HEAD) -ne '35c0b3066f039a5e49f07faec2585270da15e37f') { throw "Licence Caveman inattendue" }
       - name: Tests de non-régression
         env:
           QT_QPA_PLATFORM: offscreen
