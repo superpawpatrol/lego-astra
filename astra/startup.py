@@ -11,6 +11,41 @@ from .locations import DATA, FROZEN
 from .storage import initialize
 
 
+def check_vault(folder):
+    """Tester dans l’exécutable la lecture après enregistrement, sans clé personnelle."""
+    import os
+    from uuid import uuid4
+
+    if os.name != "nt":
+        return
+    import win32cred
+
+    from .profiles import PROVIDERS, credential_target, save_profiles
+    from .providers import Config
+
+    path = folder / "test-profil.json"
+    secret = uuid4().hex
+    profile = {
+        "provider": "openrouter",
+        "base_url": PROVIDERS["openrouter"][1],
+        "model": "test-hors-ligne",
+        "api_key": secret,
+    }
+    # Ne supprimer que la référence temporaire que ce test vient de créer.
+    save_profiles(path, "Principal", {"Principal": profile})
+    import json
+
+    saved = json.loads(path.read_bytes())
+    try:
+        if secret in path.read_text(encoding="utf-8"):
+            raise ValueError("Clé de test présente en clair")
+        if Config.load(path).api_key.get_secret_value() != secret:
+            raise ValueError("La relecture du profil Principal a échoué")
+    finally:
+        if not saved["credential"].startswith("dpapi:"):
+            win32cred.CredDelete(credential_target(saved), win32cred.CRED_TYPE_GENERIC, 0)
+
+
 def smoke(app, window, theme):
     """Recette de l'application installée, sans appel réseau ni bibliothèque commerciale."""
     from PIL import Image
@@ -31,6 +66,7 @@ def smoke(app, window, theme):
         raise RuntimeError("Caveman absent")
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
+        check_vault(folder)
         load(folder / "collection.sqlite3")
         book = prepare_guide(house())
         image = Image.new("RGB", (150, 100), "#005566")

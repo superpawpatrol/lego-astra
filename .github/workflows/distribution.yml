@@ -2,7 +2,7 @@ name: Distribution Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main, v3.0-distribution-windows]
+    branches: [main, v3.0-distribution-windows, v3.0.1-coffre-windows]
     tags: ['v*.*.*']
 permissions:
   contents: read

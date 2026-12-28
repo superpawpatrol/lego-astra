@@ -20,11 +20,17 @@ LOCAL = {"lmstudio", "llamacpp", "ollama"}
 REMOTE = {p: v[1] for p, v in PROVIDERS.items() if p not in LOCAL and v[1]}
 
 
+def credential_target(data):
+    """Conserver exactement le nom utilisé par les profils existants."""
+    origin = data["provider"] + "|" + data["base_url"].rstrip("/")
+    return f"Astra/{data['credential']}/" + hashlib.sha256(origin.encode()).hexdigest()
+
+
 def vault(data, secret=None):
     """Une clé reste liée à la destination qui a été autorisée."""
     origin = data["provider"] + "|" + data["base_url"].rstrip("/")
     ref = data["credential"]
-    target = f"Astra/{ref}/" + hashlib.sha256(origin.encode()).hexdigest()
+    target = credential_target(data)
     try:
         import pywintypes
         import win32cred
@@ -58,6 +64,15 @@ def vault(data, secret=None):
                 secret.encode(), "Astra", origin.encode(), None, None, 1
             )
             data["credential"] = "dpapi:" + blob.hex()
+    except ImportError as exc:
+        # Ne jamais afficher le texte brut de l'exception ou les données du profil.
+        modules = {"win32timezone", "win32cred", "win32crypt", "pywintypes"}
+        detail = f" ({exc.name})" if exc.name in modules else ""
+        raise ValueError(
+            f"Composant du coffre Windows indisponible{detail}. "
+            "Réinstallez la dernière version d’Astra sur ce PC. "
+            "Conservez votre profil et votre clé."
+        ) from None
     except Exception as exc:  # noqa: BLE001 — ne jamais exposer la clé dans une erreur
         code = getattr(exc, "winerror", type(exc).__name__)
         raise ValueError(
