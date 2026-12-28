@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -20,50 +21,75 @@ LOCAL = {"lmstudio", "llamacpp", "ollama"}
 REMOTE = {p: v[1] for p, v in PROVIDERS.items() if p not in LOCAL and v[1]}
 
 
+def _origin(data):
+    return (data["provider"] + "|" + data["base_url"].rstrip("/")).encode()
+
+
 def credential_target(data):
     """Conserver exactement le nom utilisé par les profils existants."""
-    origin = data["provider"] + "|" + data["base_url"].rstrip("/")
-    return f"Astra/{data['credential']}/" + hashlib.sha256(origin.encode()).hexdigest()
+    return f"Astra/{data['credential']}/" + hashlib.sha256(_origin(data)).hexdigest()
+
+
+def _read_secret(data):
+    ref = data["credential"]
+    if ref.startswith("dpapi:"):
+        import win32crypt
+
+        blob = bytes.fromhex(ref[6:])
+        return win32crypt.CryptUnprotectData(blob, _origin(data), None, None, 1)[
+            1
+        ].decode()
+    import win32cred
+
+    entry = win32cred.CredRead(credential_target(data), win32cred.CRED_TYPE_GENERIC, 0)
+    return entry["CredentialBlob"].decode("utf-16-le")
+
+
+def _store_verified(data, secret):
+    """Vérifier la nouvelle référence avant de remplacer le profil sur disque."""
+    import pywintypes
+    import win32cred
+
+    target = credential_target(data)
+    try:
+        win32cred.CredWrite(
+            {
+                "Type": win32cred.CRED_TYPE_GENERIC,
+                "TargetName": target,
+                "UserName": "Astra",
+                "CredentialBlob": secret,
+                "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE,
+            },
+            0,
+        )
+    except pywintypes.error as exc:
+        if exc.winerror != 1312:  # ERROR_NO_SUCH_LOGON_SESSION
+            raise
+        import win32crypt
+
+        blob = win32crypt.CryptProtectData(
+            secret.encode(), "Astra", _origin(data), None, None, 1
+        )
+        data["credential"] = "dpapi:" + blob.hex()
+
+    verified = False
+    try:
+        verified = _read_secret(data) == secret
+        if not verified:
+            raise ValueError("Échec de vérification du coffre")
+    finally:
+        # save_profiles a créé un UUID neuf. Ne toucher à aucune ancienne clé.
+        if not verified and not data["credential"].startswith("dpapi:"):
+            with suppress(pywintypes.error):
+                win32cred.CredDelete(target, win32cred.CRED_TYPE_GENERIC, 0)
 
 
 def vault(data, secret=None):
     """Une clé reste liée à la destination qui a été autorisée."""
-    origin = data["provider"] + "|" + data["base_url"].rstrip("/")
-    ref = data["credential"]
-    target = credential_target(data)
     try:
-        import pywintypes
-        import win32cred
-        import win32crypt
-
         if secret is None:
-            if ref.startswith("dpapi:"):
-                blob = bytes.fromhex(ref[6:])
-                return win32crypt.CryptUnprotectData(
-                    blob, origin.encode(), None, None, 1
-                )[1].decode()
-            return win32cred.CredRead(target, win32cred.CRED_TYPE_GENERIC, 0)[
-                "CredentialBlob"
-            ].decode("utf-16-le")
-        try:
-            win32cred.CredWrite(
-                {
-                    "Type": win32cred.CRED_TYPE_GENERIC,
-                    "TargetName": target,
-                    "UserName": "Astra",
-                    "CredentialBlob": secret,
-                    "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE,
-                },
-                0,
-            )
-        except pywintypes.error as exc:
-            if exc.winerror != 1312:  # ERROR_NO_SUCH_LOGON_SESSION
-                raise
-            # Certaines sessions de service ne disposent pas de coffre.
-            blob = win32crypt.CryptProtectData(
-                secret.encode(), "Astra", origin.encode(), None, None, 1
-            )
-            data["credential"] = "dpapi:" + blob.hex()
+            return _read_secret(data)
+        _store_verified(data, secret)
     except ImportError as exc:
         # Ne jamais afficher le texte brut de l'exception ou les données du profil.
         modules = {"win32timezone", "win32cred", "win32crypt", "pywintypes"}

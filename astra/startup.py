@@ -13,6 +13,7 @@ from .storage import initialize
 
 def check_vault(folder):
     """Tester dans l’exécutable la lecture après enregistrement, sans clé personnelle."""
+    import json
     import os
     from uuid import uuid4
 
@@ -33,8 +34,6 @@ def check_vault(folder):
     }
     # Ne supprimer que la référence temporaire que ce test vient de créer.
     save_profiles(path, "Principal", {"Principal": profile})
-    import json
-
     saved = json.loads(path.read_bytes())
     try:
         if secret in path.read_text(encoding="utf-8"):
@@ -43,7 +42,9 @@ def check_vault(folder):
             raise ValueError("La relecture du profil Principal a échoué")
     finally:
         if not saved["credential"].startswith("dpapi:"):
-            win32cred.CredDelete(credential_target(saved), win32cred.CRED_TYPE_GENERIC, 0)
+            win32cred.CredDelete(
+                credential_target(saved), win32cred.CRED_TYPE_GENERIC, 0
+            )
 
 
 def smoke(app, window, theme):

@@ -1,14 +1,20 @@
-# Astra 3.0.0 · Atelier de construction
+# Astra 3.0.1 · Atelier de construction
 
 Astra crée une maquette BrickLink Studio à partir de votre inventaire. Explorez plusieurs constructions sans compte ni clé ou demandez des idées sur un thème libre au modèle de votre choix.
 
 ![Petite maison générée avec le set exemple](examples/maison.png)
 
-## Installer Astra 3.0 sur Windows 10 ou 11 x64
+## Corriger l’accès à une clé enregistrée dans Astra 3.0.0
+
+Fermez Astra et installez **3.0.1** sur le même PC, sous le même compte Windows, par-dessus la version précédente. Gardez votre fichier `config.json` et les entrées du coffre. Vous n’avez pas besoin d’importer la V2, de dissocier la clé ou de la ressaisir si elle est toujours dans le coffre.
+
+La version 3.0.1 corrige l’erreur `ModuleNotFoundError` à la relecture du profil. Dans **Configuration IA**, le test peut utiliser la clé en cours de saisie. Pour vérifier la clé enregistrée, fermez puis relancez Astra et utilisez **Tester la connexion IA** dans la fenêtre principale. Vérifiez le nom du profil et le fournisseur. Ce test effectue un appel au modèle. Une nouvelle clé doit désormais être relue avec succès avant que le profil soit remplacé.
+
+## Installer Astra 3.0.1 sur Windows 10 ou 11 x64
 
 1. Installez [BrickLink Studio 2.0](https://www.bricklink.com/v3/studio/download.page). Ouvrez-le une fois, laissez les bibliothèques se mettre à jour et fermez-le. Studio reste une application séparée.
-2. Téléchargez l’installateur depuis les [versions publiées](https://github.com/superpawpatrol/lego-astra/releases). Pour essayer la V3.0 avant sa publication, ouvrez la [dernière compilation réussie de la branche V3](https://github.com/superpawpatrol/lego-astra/actions/workflows/distribution.yml?query=branch%3Av3.0-distribution-windows+is%3Asuccess). Connectez-vous à GitHub, choisissez **Astra-3.0.0-Windows-x64** en bas de la page, puis **Extraire tout** sur le ZIP. Les archives de code source sont réservées au lancement manuel décrit plus bas.
-3. Double-cliquez sur **Astra-3.0.0-Windows-x64.exe**, puis suivez l’assistant. Windows peut signaler un éditeur inconnu car cette édition ne porte pas de signature Authenticode. Vérifiez la provenance du fichier en cas de doute. Ne désactivez aucune protection.
+2. Téléchargez l’installateur depuis les [versions publiées](https://github.com/superpawpatrol/lego-astra/releases). Pour essayer la V3.0.1 avant sa publication, ouvrez la [dernière compilation réussie de la branche V3](https://github.com/superpawpatrol/lego-astra/actions/workflows/distribution.yml?query=branch%3Av3.0.1-coffre-windows+is%3Asuccess). Connectez-vous à GitHub, choisissez **Astra-3.0.1-Windows-x64** en bas de la page, puis **Extraire tout** sur le ZIP. Les archives de code source sont réservées au lancement manuel décrit plus bas.
+3. Double-cliquez sur **Astra-3.0.1-Windows-x64.exe**, puis suivez l’assistant. Windows peut signaler un éditeur inconnu car cette édition ne porte pas de signature Authenticode. Vérifiez la provenance du fichier en cas de doute. Ne désactivez aucune protection.
 4. Ouvrez **Astra** depuis le menu Démarrer. L’installation concerne votre compte et ne demande ni Python, ni Git, ni droits administrateur. Les composants de calcul sont inclus.
 5. Si vous utilisiez la V2, importez vos données avant de personnaliser la V3. Sinon, choisissez **Maison**, puis **Exemple local**. Demandez « Construis une petite maison », cliquez sur **Envoyer**, puis **Ouvrir dans Studio**. Vérifiez les 19 pièces, les sept étapes et les deux pièces restantes. Ce test n’utilise aucune clé.
 
@@ -42,7 +48,7 @@ Ce parcours reste utile pour le développement. Il utilise le dossier du projet 
 
 1. Installez [BrickLink Studio 2.0](https://www.bricklink.com/v3/studio/download.page). Ouvrez-le une première fois, laissez les bibliothèques se mettre à jour et fermez-le.
 2. Installez [Python 3.12 pour Windows x64](https://www.python.org/downloads/release/python-31210/) avec le lanceur **py** puis [Git pour Windows](https://git-scm.com/download/win) en conservant les options proposées.
-3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v3.0-distribution-windows.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
+3. Récupérez [l’archive ZIP du projet](https://github.com/superpawpatrol/lego-astra/archive/refs/heads/v3.0.1-coffre-windows.zip). Faites un clic droit sur l’archive, choisissez **Extraire tout** puis ouvrez le dossier qui contient **Installer.cmd**. Choisissez un dossier court dans vos Documents, accessible en écriture. Ne lancez rien depuis l’archive.
 4. Double-cliquez sur **Installer.cmd** avec Internet disponible. Attendez la mention « Installation terminee ». Cette opération télécharge les dépendances dans le dossier du projet. Elle ne modifie pas Studio.
 5. Pour chaque utilisation, double-cliquez sur **Lancer.cmd**. Laissez la console ouverte pendant la session.
 

@@ -103,6 +103,9 @@ def build():
         "reportlab",
         "--hidden-import",
         "win32cred",
+        # CredRead importe ce module depuis le code natif pour la date LastWritten.
+        "--hidden-import",
+        "win32timezone",
         "--hidden-import",
         "win32crypt",
         "--hidden-import",

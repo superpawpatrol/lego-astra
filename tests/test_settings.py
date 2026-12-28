@@ -1,12 +1,16 @@
 """Recette des profils, diagnostics et mesures sans appel à un service externe."""
 
+import hashlib
 import json
 import os
+import subprocess
+import sys
 import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
 
 import httpx
 from httpx import Client
@@ -80,6 +84,109 @@ class SettingsTests(unittest.TestCase):
             )
         self.assertEqual(read_profiles(self.path)[0], "Principal")
 
+    def test_existing_principal_after_upgrade(self):
+        """Une référence 3.0.0 doit fonctionner pour le test puis la génération."""
+        from astra.assistant import design
+        from astra.providers import probe
+        from astra.stock import Stock
+        from astra.storage import initialize
+
+        ref = "1" * 32
+        secret = "sentinelle-ancienne"
+        profile = {
+            "profile": "Principal",
+            "provider": "openrouter",
+            "base_url": "https://openrouter.ai/api/v1",
+            "model": "test:free",
+            "credential": ref,
+            "profiles": {},
+            "caveman": False,
+        }
+        self.path.write_text(json.dumps(profile), encoding="utf-8")
+        original = self.path.read_bytes()
+        (self.root / "version.local.json").write_text(
+            '{"version":"3.0.0"}', encoding="utf-8"
+        )
+        expected = (
+            "Astra/"
+            + ref
+            + "/"
+            + hashlib.sha256(b"openrouter|https://openrouter.ai/api/v1").hexdigest()
+        )
+        windows = Mock(CRED_TYPE_GENERIC=1)
+        windows.CredRead.return_value = {"CredentialBlob": secret.encode("utf-16-le")}
+        calls = []
+
+        def send(req):
+            self.assertEqual(
+                str(req.url), "https://openrouter.ai/api/v1/chat/completions"
+            )
+            self.assertEqual(req.headers["Authorization"], "Bearer " + secret)
+            calls.append(json.loads(req.content)["model"])
+            content = (
+                "OK" if len(calls) == 1 else '{"message":"Réponse test","steps":[]}'
+            )
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": content}}]}
+            )
+
+        transport = httpx.MockTransport(send)
+        with (
+            patch.dict(sys.modules, {"win32cred": windows}),
+            patch(
+                "astra.providers.httpx.Client",
+                side_effect=lambda **kwargs: Client(transport=transport),
+            ),
+            patch(
+                "astra.assistant.catalogue",
+                return_value=([{"part": "3001", "color": 4, "qty": 2}], []),
+            ),
+            patch.dict(os.environ, {"OPENROUTER_API_KEY": "ne-pas-utiliser"}),
+        ):
+            initialize(self.root)
+            self.assertEqual(probe(Config.load(self.path)), "test:free")
+            result = design(
+                "Que construire ?",
+                Stock({("3001", 4): 2}),
+                [],
+                False,
+                self.root,
+                config=self.path,
+            )
+        self.assertEqual(result.plan.message, "Réponse test")
+        self.assertEqual(calls, ["test:free", "test:free"])
+        self.assertEqual(windows.CredRead.call_args_list, [call(expected, 1, 0)] * 2)
+        windows.CredWrite.assert_not_called()
+        windows.CredDelete.assert_not_called()
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_missing_native_dependency_keeps_old_key(self):
+        previous = "2" * 32
+        active, profiles = read_profiles(self.path)
+        data = profiles[active]
+        secret = data.pop("api_key")
+        data["credential"] = previous
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        original = self.path.read_bytes()
+        windows = Mock(CRED_TYPE_GENERIC=1)
+        windows.CredRead.side_effect = ModuleNotFoundError(secret, name="win32timezone")
+        with patch.dict(
+            sys.modules,
+            {"win32cred": windows, "pywintypes": SimpleNamespace(error=OSError)},
+        ):
+            with self.assertRaisesRegex(ValueError, "win32timezone") as err:
+                Config.load(self.path)
+            self.assertNotIn(secret, str(err.exception))
+            self.assertNotIn(previous, str(err.exception))
+            windows.CredDelete.assert_not_called()
+            data["api_key"] = secret
+            with self.assertRaisesRegex(ValueError, "win32timezone"):
+                save_profiles(self.path, active, profiles)
+            new_target = windows.CredWrite.call_args.args[0]["TargetName"]
+            self.assertNotIn(previous, new_target)
+            windows.CredDelete.assert_called_once_with(new_target, 1, 0)
+        self.assertEqual(self.path.read_bytes(), original)
+
     @unittest.skipUnless(os.name == "nt", "Coffre natif Windows")
     def test_windows_credential(self):
         import win32cred
@@ -90,6 +197,20 @@ class SettingsTests(unittest.TestCase):
         try:
             self.assertEqual(
                 Config.load(self.path).api_key.get_secret_value(), "fictive"
+            )
+            # Nouveau processus, sans valeur en mémoire ni requête réseau.
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import sys; from pathlib import Path; from astra.providers import Config; "
+                    "cfg = Config.load(Path(sys.argv[1])); "
+                    "sys.exit(0 if cfg.api_key.get_secret_value() == 'fictive' else 1)",
+                    str(self.path),
+                ],
+                check=True,
+                timeout=30,
+                cwd=Path(__file__).resolve().parents[1],
             )
         finally:
             if not ref.startswith("dpapi:"):
